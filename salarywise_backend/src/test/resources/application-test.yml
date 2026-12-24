@@ -1,0 +1,40 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:salarywisetest;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+  flyway:
+    enabled: false
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+firebase:
+  credentials:
+    path:
+
+jwt:
+  secret: dGVzdC1zZWNyZXQta2V5LWZvci1zYWxhcnl3aXNlLXRlc3RzLW9ubHktMTIzNDU2Nzg5MA==
+  expiration-ms: 3600000
+  refresh-expiration-ms: 86400000
+
+notification:
+  cooldown-minutes: 60
+  dedup-window-minutes: 120
+
+ai:
+  enabled: false
+  provider: local
+
+logging:
+  level:
+    com.salarywise: warn
+    org.hibernate.SQL: warn
