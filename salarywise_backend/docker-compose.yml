@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: salarywise
       POSTGRES_PASSWORD: salarywise
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5435}:5432"
     volumes:
       - salarywise_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -20,7 +20,7 @@ services:
     image: redis:7-alpine
     container_name: salarywise-redis
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6381}:6379"
     volumes:
       - salarywise_redisdata:/data
     healthcheck:

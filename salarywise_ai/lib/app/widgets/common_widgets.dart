@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:salarywise_ai/app/theme/app_theme.dart';
 
-/// Rounded financial card with consistent padding.
+/// Rounded financial card with Stitch 1px border and subtle elevation.
 class FinanceCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final Color? color;
+  final Color? borderColor;
+  final double radius;
   final VoidCallback? onTap;
 
   const FinanceCard({
@@ -13,34 +15,228 @@ class FinanceCard extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.color,
+    this.borderColor,
+    this.radius = 18,
     this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final card = Container(
-      padding: padding,
+    final isLight = theme.brightness == Brightness.light;
+    final bgColor = color ?? theme.cardTheme.color ?? theme.colorScheme.surface;
+    final side = BorderSide(
+      color: borderColor ??
+          (isLight ? AppColors.stitchBorder : const Color(0xFF1E293B)),
+    );
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radius),
+      side: side,
+    );
+
+    final content = Padding(padding: padding, child: child);
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: color ?? theme.cardTheme.color ?? theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(radius),
         boxShadow: [
           BoxShadow(
-            color: theme.brightness == Brightness.light
-                ? Colors.black.withValues(alpha: 0.04)
+            color: isLight
+                ? Colors.black.withValues(alpha: 0.025)
                 : Colors.black.withValues(alpha: 0.2),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Material(
+        color: bgColor,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: onTap == null
+            ? content
+            : InkWell(
+                borderRadius: BorderRadius.circular(radius),
+                onTap: onTap,
+                child: content,
+              ),
+      ),
+    );
+  }
+}
+
+/// Signature Stitch dark-navy hero card (#0F172A -> #1E293B).
+class StitchHeroCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final bool isCritical;
+
+  const StitchHeroCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(20),
+    this.isCritical = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isCritical
+              ? const [Color(0xFF450A0A), Color(0xFF7F1D1D)]
+              : const [AppColors.stitchNavy, AppColors.stitchNavyContainer],
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: (isCritical ? const Color(0xFF7F1D1D) : AppColors.stitchNavy)
+                .withValues(alpha: 0.22),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
       child: child,
     );
-    if (onTap == null) return card;
+  }
+}
+
+/// Circular soft-tinted quick action button matching the Stitch dashboard.
+class StitchQuickAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color tintColor;
+  final VoidCallback onTap;
+
+  const StitchQuickAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.tintColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return InkWell(
-      borderRadius: BorderRadius.circular(16),
       onTap: onTap,
-      child: card,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: tintColor.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: tintColor, size: 22),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Soft ice-blue AI insight card from the Stitch dashboard.
+class StitchAiInsightCard extends StatelessWidget {
+  final String title;
+  final String body;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  const StitchAiInsightCard({
+    super.key,
+    required this.title,
+    required this.body,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isLight = theme.brightness == Brightness.light;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isLight ? AppColors.stitchBlueSoft : const Color(0xFF0F172A),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isLight ? AppColors.stitchBlueBorder : const Color(0xFF1E3A8A),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: AppColors.stitchBlue.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.auto_awesome,
+                    size: 16, color: AppColors.stitchBlue),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+              if (actionLabel != null && onAction != null)
+                TextButton.icon(
+                  onPressed: onAction,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.stitchBlue,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: Text(
+                    actionLabel!,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                  label: const Icon(Icons.chevron_right, size: 16),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            body,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

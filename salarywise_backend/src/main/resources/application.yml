@@ -7,9 +7,9 @@ spring:
   application:
     name: salarywise-backend
   datasource:
-    url: jdbc:postgresql://localhost:5432/salarywise
-    username: salarywise
-    password: salarywise
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5435/salarywise}
+    username: ${SPRING_DATASOURCE_USERNAME:salarywise}
+    password: ${SPRING_DATASOURCE_PASSWORD:salarywise}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 10
@@ -31,8 +31,8 @@ spring:
     baseline-version: 0
   data:
     redis:
-      host: localhost
-      port: 6379
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6381}
   mail:
     host: localhost
     port: 2525

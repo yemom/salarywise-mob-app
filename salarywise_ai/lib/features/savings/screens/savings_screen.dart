@@ -5,13 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_router.dart';
+import '../../../app/theme/app_theme.dart';
+import '../../../app/widgets/common_widgets.dart';
 import '../../../core/providers/analysis_providers.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/providers/financial_providers.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/amount_text.dart';
-import '../../../shared/widgets/app_card.dart';
-import '../../../shared/widgets/empty_state.dart';
-import '../../../shared/widgets/section_header.dart';
 import '../providers/savings_providers.dart';
 
 /// Savings management: balances, goals preview and contributions.
@@ -25,51 +25,125 @@ class SavingsScreen extends ConsumerWidget {
     final savings = ref.watch(savingsListProvider).value ?? const [];
     final goals = ref.watch(savingsGoalsProvider).value ?? const [];
     final total = ref.watch(totalSavedProvider);
+    final analysis = ref.watch(financialAnalysisProvider).value;
+    final cycleIncome = analysis?.snapshot.totalIncomeMinor ?? 0;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Savings'),
+        title: const Text('Savings & Goals'),
         actions: [
           IconButton(
             icon: const Icon(Icons.flag_outlined),
-            tooltip: 'Goals',
+            tooltip: 'Manage goals',
             onPressed: () => context.push(AppRoute.savingsGoals),
           ),
         ],
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 100),
           children: [
-            AppCard(
+            StitchHeroCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Total saved', style: theme.textTheme.bodyMedium),
-                  const SizedBox(height: 4),
-                  Text(Formatters.money(total, currency),
-                      style: theme.textTheme.displayMedium),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () => _showAddSaving(context, ref, goals),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Add savings'),
+                  Row(
+                    children: [
+                      const Text(
+                        'Total saved',
+                        style: TextStyle(color: Colors.white70, fontSize: 13),
+                      ),
+                      const Spacer(),
+                      FilledButton.icon(
+                        onPressed: () => _showAddSaving(context, ref, goals),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.stitchBlue,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: const Icon(Icons.add, size: 16),
+                        label: const Text('Transfer',
+                            style: TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    Formatters.money(total, currency),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.5,
                     ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${goals.length} active goal${goals.length == 1 ? '' : 's'}',
+                    style: const TextStyle(color: Colors.white60, fontSize: 12),
                   ),
                 ],
               ),
             ),
+            if (cycleIncome > 0) ...[
+              const SizedBox(height: 14),
+              FinanceCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.auto_awesome,
+                            size: 16, color: AppColors.stitchBlue),
+                        const SizedBox(width: 8),
+                        Text('50 / 30 / 20 AI Strategy',
+                            style: theme.textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _StrategyColumn(
+                            label: '50% Needs',
+                            value: Formatters.money(
+                                cycleIncome * 50 ~/ 100, currency),
+                          ),
+                        ),
+                        Expanded(
+                          child: _StrategyColumn(
+                            label: '30% Wants',
+                            value: Formatters.money(
+                                cycleIncome * 30 ~/ 100, currency),
+                          ),
+                        ),
+                        Expanded(
+                          child: _StrategyColumn(
+                            label: '20% Savings',
+                            value: Formatters.money(
+                                cycleIncome * 20 ~/ 100, currency),
+                            highlight: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
             SectionHeader(
-              title: 'Goals',
+              title: 'Active goals',
               trailing: TextButton(
                 onPressed: () => context.push(AppRoute.savingsGoals),
-                child: const Text('Manage'),
+                child: const Text('View all'),
               ),
             ),
             if (goals.isEmpty)
-              const AppCard(
+              const FinanceCard(
                 child: Padding(
                   padding: EdgeInsets.symmetric(vertical: 20),
                   child: Center(child: Text('No savings goals yet')),
@@ -79,7 +153,7 @@ class SavingsScreen extends ConsumerWidget {
               for (final goal in goals.take(3))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: AppCard(
+                  child: FinanceCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -126,7 +200,7 @@ class SavingsScreen extends ConsumerWidget {
               for (final saving in savings)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: AppCard(
+                  child: FinanceCard(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     child: Row(
@@ -243,6 +317,59 @@ class SavingsScreen extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _StrategyColumn extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool highlight;
+
+  const _StrategyColumn({
+    required this.label,
+    required this.value,
+    this.highlight = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      decoration: BoxDecoration(
+        color: highlight
+            ? AppColors.stitchBlueSoft
+            : theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: highlight
+                  ? AppColors.stitchBlue
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: highlight ? AppColors.stitchBlue : null,
+            ),
+          ),
+        ],
       ),
     );
   }

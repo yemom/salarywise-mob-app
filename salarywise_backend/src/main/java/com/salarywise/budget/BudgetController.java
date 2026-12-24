@@ -47,6 +47,10 @@ public class BudgetController {
     public ResponseEntity<ApiResponse<BudgetService.BudgetResponse>> updateBudget(@CurrentUser User currentUser,
             @PathVariable Long id, @Valid @RequestBody BudgetService.BudgetRequest request) {
         Budget budget = budgetService.getById(id);
+        if (!budget.getUser().getId().equals(currentUser.getId())) {
+            throw new com.salarywise.common.exceptions.ApiException(
+                "Access denied", com.salarywise.common.exceptions.ErrorCode.FORBIDDEN, 403);
+        }
         Budget updated = budgetService.update(id, request.categoryName(), request.allocatedAmount(),
             request.periodStart(), request.periodEnd());
         return ResponseEntity.ok(ApiResponse.ok("Budget updated", BudgetService.BudgetResponse.fromEntity(updated)));
@@ -54,7 +58,11 @@ public class BudgetController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteBudget(@CurrentUser User currentUser, @PathVariable Long id) {
-        budgetService.getById(id); // access check
+        Budget budget = budgetService.getById(id);
+        if (!budget.getUser().getId().equals(currentUser.getId())) {
+            throw new com.salarywise.common.exceptions.ApiException(
+                "Access denied", com.salarywise.common.exceptions.ErrorCode.FORBIDDEN, 403);
+        }
         budgetService.delete(id);
         return ResponseEntity.ok(ApiResponse.ok("Budget deleted", null));
     }

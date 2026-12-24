@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:salarywise_ai/core/constants/app_constants.dart';
 
@@ -75,6 +77,18 @@ class NotificationService implements NotificationPresenter {
         description: 'Salary depletion and spending alerts',
         importance: Importance.high,
         playSound: true,
+        enableVibration: true,
+      ),
+    );
+    await android.createNotificationChannel(
+      AndroidNotificationChannel(
+        AppConstants.channelCriticalAlerts,
+        'Critical Financial Alerts',
+        description: 'Urgent alerts when remaining spendable income drops to 10% or below',
+        importance: Importance.max,
+        playSound: true,
+        enableVibration: true,
+        vibrationPattern: Int64List.fromList([0, 500, 250, 500, 250, 800]),
       ),
     );
     await android.createNotificationChannel(
@@ -122,6 +136,18 @@ class NotificationService implements NotificationPresenter {
 
   AndroidNotificationDetails _channelDetails(String channelId) {
     switch (channelId) {
+      case AppConstants.channelCriticalAlerts:
+        return AndroidNotificationDetails(
+          AppConstants.channelCriticalAlerts,
+          'Critical Financial Alerts',
+          channelDescription:
+              'Urgent alerts when remaining spendable income drops to 10% or below',
+          importance: Importance.max,
+          priority: Priority.high,
+          playSound: true,
+          enableVibration: true,
+          vibrationPattern: Int64List.fromList([0, 500, 250, 500, 250, 800]),
+        );
       case AppConstants.channelAlerts:
         return const AndroidNotificationDetails(
           AppConstants.channelAlerts,
@@ -130,6 +156,7 @@ class NotificationService implements NotificationPresenter {
           importance: Importance.high,
           priority: Priority.high,
           playSound: true,
+          enableVibration: true,
         );
       case AppConstants.channelAnalysis:
         return const AndroidNotificationDetails(
@@ -157,7 +184,10 @@ class NotificationService implements NotificationPresenter {
   /// Cancel all notifications.
   Future<void> cancelAll() async => _plugin.cancelAll();
 
+  /// Optional callback invoked when the user taps a local notification.
+  static void Function(String? payload)? onNotificationTapped;
+
   void _onNotificationTapped(NotificationResponse details) {
-    // Notification tap handling is wired in the presentation layer / router.
+    onNotificationTapped?.call(details.payload);
   }
 }

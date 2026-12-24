@@ -26,6 +26,7 @@ class FinancialContextAssembler {
     final categoryNames = {for (final c in categories) c.id: c.name};
 
     return FinancialContext(
+      userId: user?.id,
       currencyCode: settings?.currency ?? user?.currency ?? 'ETB',
       salaryMinor: user?.salaryAmount ?? 0,
       salaryPaymentDay: user?.salaryPaymentDate ?? 1,
@@ -45,6 +46,7 @@ class FinancialContextAssembler {
                 incomeType: i.incomeType,
                 amountMinor: i.amount,
                 date: i.date,
+                status: i.status,
               ))
           .toList(),
       savings: savings

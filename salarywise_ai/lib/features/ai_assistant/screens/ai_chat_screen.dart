@@ -2,9 +2,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme/app_theme.dart';
+import '../../../app/widgets/common_widgets.dart';
 import '../../../core/providers/financial_providers.dart';
-import '../../../shared/widgets/app_card.dart';
-import '../../../shared/widgets/empty_state.dart';
 import '../providers/chat_providers.dart';
 
 /// AI assistant chatbot grounded in the user's local financial data.
@@ -64,9 +64,30 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            Icon(Icons.auto_awesome, color: theme.colorScheme.secondary, size: 20),
-            const SizedBox(width: 8),
-            const Text('AI assistant'),
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: AppColors.stitchBlueSoft,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(Icons.auto_awesome,
+                  color: AppColors.stitchBlue, size: 18),
+            ),
+            const SizedBox(width: 10),
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('AI Assistant', style: TextStyle(fontSize: 16)),
+                Text(
+                  'Offline engine active • Real data',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.stitchMutedText,
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -134,22 +155,28 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
                                     MediaQuery.of(context).size.width * 0.8),
                             decoration: BoxDecoration(
                               color: isUser
-                                  ? theme.colorScheme.primary
-                                  : theme.colorScheme.secondary
-                                      .withValues(alpha: 0.1),
+                                  ? AppColors.stitchNavy
+                                  : theme.colorScheme.surface,
+                              border: isUser
+                                  ? null
+                                  : Border.all(
+                                      color: theme.brightness == Brightness.light
+                                          ? AppColors.stitchBorder
+                                          : const Color(0xFF1E293B)),
                               borderRadius: BorderRadius.only(
-                                topLeft: const Radius.circular(16),
-                                topRight: const Radius.circular(16),
-                                bottomLeft: Radius.circular(isUser ? 16 : 4),
-                                bottomRight: Radius.circular(isUser ? 4 : 16),
+                                topLeft: const Radius.circular(18),
+                                topRight: const Radius.circular(18),
+                                bottomLeft: Radius.circular(isUser ? 18 : 4),
+                                bottomRight: Radius.circular(isUser ? 4 : 18),
                               ),
                             ),
                             child: Text(
                               message.text,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: isUser
-                                    ? theme.colorScheme.onPrimary
+                                    ? Colors.white
                                     : theme.colorScheme.onSurface,
+                                height: 1.4,
                               ),
                             ),
                           ),
@@ -160,7 +187,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen> {
             if (analysis != null && messages.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: AppCard(
+                child: FinanceCard(
                   padding: const EdgeInsets.all(12),
                   child: Row(
                     children: [

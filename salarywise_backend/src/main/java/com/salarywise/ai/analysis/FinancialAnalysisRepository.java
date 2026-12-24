@@ -18,4 +18,6 @@ public interface FinancialAnalysisRepository extends JpaRepository<FinancialAnal
     Optional<FinancialAnalysis> findFirstByUserIdOrderByAnalysisDateDesc(Long userId);
 
     boolean existsByUserIdAndPeriodStartAndPeriodEnd(Long userId, LocalDate periodStart, LocalDate periodEnd);
+
+    Optional<FinancialAnalysis> findByUserIdAndPeriodStartAndPeriodEnd(Long userId, LocalDate periodStart, LocalDate periodEnd);
 }

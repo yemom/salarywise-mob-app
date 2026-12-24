@@ -83,8 +83,9 @@ public class NotificationController {
     }
 
     @DeleteMapping("/unregister-device")
-    public ResponseEntity<ApiResponse<Void>> unregisterDevice(@RequestBody DeviceRegistration request) {
-        notificationService.unregisterDevice(request.fcmToken());
+    public ResponseEntity<ApiResponse<Void>> unregisterDevice(@CurrentUser User currentUser,
+            @RequestBody DeviceRegistration request) {
+        notificationService.unregisterDevice(currentUser.getId(), request.fcmToken());
         return ResponseEntity.ok(ApiResponse.ok("Device unregistered", null));
     }
 

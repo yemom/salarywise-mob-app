@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme/app_theme.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../auth/session_controller.dart';
@@ -102,71 +103,93 @@ class _PinScreenState extends ConsumerState<PinScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final biometricEnabled = ref.watch(appLockProvider).biometricEnabled;
     return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            const Spacer(),
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.secondary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(20),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [AppColors.stitchNavy, Color(0xFF020617)],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              const Spacer(),
+              Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: AppColors.stitchBlue.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                      color: AppColors.stitchBlue.withValues(alpha: 0.4)),
+                ),
+                child: const Icon(Icons.lock_rounded,
+                    size: 30, color: Color(0xFF60A5FA)),
               ),
-              child: Icon(Icons.lock_outline,
-                  size: 36, color: theme.colorScheme.secondary),
-            ),
-            const SizedBox(height: 20),
-            Text(_title, style: theme.textTheme.headlineMedium),
-            const SizedBox(height: 8),
-            Text(
-              'SalaryWise AI',
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.5)),
-            ),
-            const SizedBox(height: 32),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(AppConstants.pinLength, (index) {
-                final filled = index < _digits.length;
-                return Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 10),
-                  width: 16,
-                  height: 16,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: filled
-                        ? theme.colorScheme.secondary
-                        : theme.colorScheme.outline.withValues(alpha: 0.4),
-                  ),
-                );
-              }),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 24,
-              child: _error == null
-                  ? null
-                  : Text(_error!,
-                      style: theme.textTheme.bodyMedium
-                          ?.copyWith(color: theme.colorScheme.error)),
-            ),
-            const Spacer(),
-            _Keypad(onDigit: _onDigit, onBackspace: _onBackspace),
-            if (biometricEnabled)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: TextButton.icon(
-                  onPressed: _tryBiometrics,
-                  icon: const Icon(Icons.fingerprint),
-                  label: const Text('Use biometrics'),
+              const SizedBox(height: 20),
+              Text(
+                _title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            const SizedBox(height: 16),
-          ],
+              const SizedBox(height: 6),
+              const Text(
+                'Enter your 4-digit PIN or use biometrics',
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+              ),
+              const SizedBox(height: 30),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(AppConstants.pinLength, (index) {
+                  final filled = index < _digits.length;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    margin: const EdgeInsets.symmetric(horizontal: 10),
+                    width: 14,
+                    height: 14,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: filled
+                          ? AppColors.stitchBlue
+                          : const Color(0xFF334155),
+                      border: Border.all(
+                        color: filled
+                            ? const Color(0xFF60A5FA)
+                            : const Color(0xFF475569),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 22,
+                child: _error == null
+                    ? null
+                    : Text(
+                        _error!,
+                        style: const TextStyle(
+                          color: Color(0xFFFCA5A5),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+              ),
+              const Spacer(),
+              _Keypad(
+                onDigit: _onDigit,
+                onBackspace: _onBackspace,
+                onBiometrics: biometricEnabled ? _tryBiometrics : null,
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
         ),
       ),
     );
@@ -176,48 +199,80 @@ class _PinScreenState extends ConsumerState<PinScreen> {
 class _Keypad extends StatelessWidget {
   final void Function(int digit) onDigit;
   final VoidCallback onBackspace;
+  final VoidCallback? onBiometrics;
 
-  const _Keypad({required this.onDigit, required this.onBackspace});
+  const _Keypad({
+    required this.onDigit,
+    required this.onBackspace,
+    this.onBiometrics,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    Widget key(Widget child, {VoidCallback? onTap}) {
-      return InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(40),
-        child: SizedBox(
-          width: 72,
-          height: 64,
-          child: Center(child: child),
+    Widget key(Widget child, {VoidCallback? onTap, Color? bg}) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Material(
+          color: bg ?? const Color(0xFF1E293B),
+          shape: const CircleBorder(),
+          child: InkWell(
+            onTap: onTap,
+            customBorder: const CircleBorder(),
+            child: SizedBox(
+              width: 68,
+              height: 68,
+              child: Center(child: child),
+            ),
+          ),
         ),
       );
     }
 
     Widget digit(int value) => key(
-          Text('$value', style: theme.textTheme.headlineMedium),
+          Text(
+            '$value',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           onTap: () => onDigit(value),
         );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 36),
       child: Column(
         children: [
           Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            digit(1), digit(2), digit(3),
+            digit(1),
+            digit(2),
+            digit(3),
           ]),
           Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            digit(4), digit(5), digit(6),
+            digit(4),
+            digit(5),
+            digit(6),
           ]),
           Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            digit(7), digit(8), digit(9),
+            digit(7),
+            digit(8),
+            digit(9),
           ]),
           Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            const SizedBox(width: 72, height: 64),
+            onBiometrics != null
+                ? key(
+                    const Icon(Icons.fingerprint, color: Colors.white, size: 26),
+                    onTap: onBiometrics,
+                    bg: AppColors.stitchBlue,
+                  )
+                : const SizedBox(width: 68, height: 68),
             digit(0),
             key(
-              Icon(Icons.backspace_outlined, color: theme.colorScheme.onSurface),
+              const Icon(Icons.backspace_outlined,
+                  color: Color(0xFF94A3B8), size: 22),
               onTap: onBackspace,
+              bg: Colors.transparent,
             ),
           ]),
         ],

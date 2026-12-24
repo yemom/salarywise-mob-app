@@ -95,28 +95,23 @@ public class AIController {
     // ------------------------------------------------------------------
     private MonthFigures currentMonthFigures(User user) {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
-        Instant start = today.withDayOfMonth(1).atStartOfDay().toInstant(ZoneOffset.UTC);
-        Instant end = today.withDayOfMonth(today.lengthOfMonth())
-            .atTime(23, 59, 59).toInstant(ZoneOffset.UTC);
+        var period = com.salarywise.ai.analysis.SalaryPeriodHelper.activePeriod(today, user.getSalaryPaymentDate());
+        Instant start = period.startInstant();
+        Instant end = period.endInstant();
         Instant now = Instant.now();
-        BigDecimal income = incomeService.totalIncome(user.getId(), start, now);
-        BigDecimal expenses = expenseService.totalExpenses(user.getId(), start, now);
-        BigDecimal savings = savingsService.totalSavings(user.getId(), start, now);
+        Instant effectiveEnd = end.isBefore(now) ? end : now;
+        BigDecimal income = incomeService.totalIncome(user.getId(), start, effectiveEnd);
+        BigDecimal expenses = expenseService.totalExpenses(user.getId(), start, effectiveEnd);
+        BigDecimal savings = savingsService.totalSavings(user.getId(), start, effectiveEnd);
         BigDecimal balance = income.subtract(expenses).subtract(savings);
-        long days = Math.max(1, ChronoUnit.DAYS.between(start, now) + 1);
+        long days = Math.max(1, ChronoUnit.DAYS.between(period.startDate(), today) + 1);
         BigDecimal avgDaily = expenses.divide(BigDecimal.valueOf(days), 2, RoundingMode.HALF_UP);
         return new MonthFigures(income, expenses, balance, avgDaily, start, end);
     }
 
     private Long daysUntilSalary(User user) {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
-        int paymentDay = user.getSalaryPaymentDate() == null ? 1 : user.getSalaryPaymentDate();
-        LocalDate next = LocalDate.of(today.getYear(), today.getMonth(),
-            Math.min(paymentDay, today.lengthOfMonth()));
-        if (!next.isAfter(today)) {
-            next = next.plusMonths(1);
-        }
-        return ChronoUnit.DAYS.between(today, next);
+        return com.salarywise.ai.analysis.SalaryPeriodHelper.daysUntilNextSalary(today, user.getSalaryPaymentDate());
     }
 
     private record MonthFigures(BigDecimal income, BigDecimal expenses, BigDecimal balance,

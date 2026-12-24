@@ -91,15 +91,26 @@ public class NotificationService {
             return;
         }
         boolean anySent = false;
+        String channelId = notification.getPriority() == Notification.Priority.CRITICAL
+            ? "salarywise_critical_alerts"
+            : (notification.getPriority() == Notification.Priority.HIGH
+                || notification.getPriority() == Notification.Priority.WARNING
+                ? "salarywise_alerts"
+                : "salarywise_general");
         Map<String, String> data = Map.of(
             "notificationId", notification.getId().toString(),
             "type", notification.getNotificationType().name(),
-            "priority", notification.getPriority().name());
+            "priority", notification.getPriority().name(),
+            "channelId", channelId);
         for (DeviceToken token : tokens) {
-            boolean sent = fcmService.sendPush(token.getFcmToken(), notification.getTitle(),
-                notification.getMessage(), data);
-            if (sent) {
+            FcmService.PushOutcome outcome = fcmService.sendPushWithResult(
+                token.getFcmToken(), notification.getTitle(), notification.getMessage(), data, channelId);
+            if (outcome == FcmService.PushOutcome.SENT) {
                 anySent = true;
+            } else if (outcome == FcmService.PushOutcome.INVALID_TOKEN) {
+                token.setActive(false);
+                token.setUpdatedAt(Instant.now());
+                deviceTokenRepository.save(token);
             }
         }
         notification.setDeliveryStatus(anySent
@@ -121,10 +132,13 @@ public class NotificationService {
     }
 
     @Transactional
-    public void unregisterDevice(String fcmToken) {
+    public void unregisterDevice(Long userId, String fcmToken) {
         deviceTokenRepository.findByFcmToken(fcmToken).ifPresent(t -> {
-            t.setActive(false);
-            deviceTokenRepository.save(t);
+            if (t.getUser().getId().equals(userId)) {
+                t.setActive(false);
+                t.setUpdatedAt(Instant.now());
+                deviceTokenRepository.save(t);
+            }
         });
     }
 }

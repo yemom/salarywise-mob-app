@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -37,9 +38,12 @@ public class ExpenseController {
             @RequestParam(required = false) Long categoryId) {
         List<Expense> expenses;
         if (start != null && end != null) {
-            expenses = categoryId != null
-                ? expenseService.getByUserAndCategory(currentUser.getId(), categoryId)
-                : expenseService.getByUserAndDateRange(currentUser.getId(), start, end);
+            expenses = expenseService.getByUserAndDateRange(currentUser.getId(), start, end);
+            if (categoryId != null) {
+                expenses = expenses.stream()
+                    .filter(e -> e.getCategory() != null && categoryId.equals(e.getCategory().getId()))
+                    .toList();
+            }
         } else if (categoryId != null) {
             expenses = expenseService.getByUserAndCategory(currentUser.getId(), categoryId);
         } else {
@@ -65,7 +69,7 @@ public class ExpenseController {
             @CurrentUser User currentUser, @PathVariable Long id) {
         Expense expense = expenseService.getById(id);
         if (!expense.getUser().getId().equals(currentUser.getId())) {
-            throw new IllegalArgumentException("Access denied");
+            throw new AccessDeniedException("Access denied");
         }
         return ResponseEntity.ok(ApiResponse.ok(ExpenseService.ExpenseResponse.fromEntity(expense)));
     }
@@ -76,7 +80,7 @@ public class ExpenseController {
             @Valid @RequestBody ExpenseService.ExpenseRequest request) {
         Expense expense = expenseService.getById(id);
         if (!expense.getUser().getId().equals(currentUser.getId())) {
-            throw new IllegalArgumentException("Access denied");
+            throw new AccessDeniedException("Access denied");
         }
         Expense updated = expenseService.update(id, request);
         return ResponseEntity.ok(ApiResponse.ok("Expense updated", ExpenseService.ExpenseResponse.fromEntity(updated)));
@@ -87,7 +91,7 @@ public class ExpenseController {
             @CurrentUser User currentUser, @PathVariable Long id) {
         Expense expense = expenseService.getById(id);
         if (!expense.getUser().getId().equals(currentUser.getId())) {
-            throw new IllegalArgumentException("Access denied");
+            throw new AccessDeniedException("Access denied");
         }
         expenseService.delete(id);
         return ResponseEntity.ok(ApiResponse.ok("Expense deleted", null));

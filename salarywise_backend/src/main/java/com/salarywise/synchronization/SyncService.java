@@ -103,12 +103,16 @@ public class SyncService {
                     }
                     case "UPDATE" -> {
                         Long id = requireServerId(p);
+                        var existing = incomeService.getById(id);
+                        ensureOwner(existing.getUser().getId(), userId);
                         IncomeService.IncomeRequest req = objectMapper.convertValue(p,
                             IncomeService.IncomeRequest.class);
                         serverId = incomeService.update(id, req).getId();
                     }
                     case "DELETE" -> {
                         Long id = requireServerId(p);
+                        var existing = incomeService.getById(id);
+                        ensureOwner(existing.getUser().getId(), userId);
                         incomeService.delete(id);
                         serverId = id;
                     }
@@ -125,12 +129,16 @@ public class SyncService {
                     }
                     case "UPDATE" -> {
                         Long id = requireServerId(p);
+                        var existing = expenseService.getById(id);
+                        ensureOwner(existing.getUser().getId(), userId);
                         ExpenseService.ExpenseRequest req = objectMapper.convertValue(p,
                             ExpenseService.ExpenseRequest.class);
                         serverId = expenseService.update(id, req).getId();
                     }
                     case "DELETE" -> {
                         Long id = requireServerId(p);
+                        var existing = expenseService.getById(id);
+                        ensureOwner(existing.getUser().getId(), userId);
                         expenseService.delete(id);
                         serverId = id;
                     }
@@ -148,6 +156,8 @@ public class SyncService {
                     }
                     case "DELETE" -> {
                         Long id = requireServerId(p);
+                        var existing = savingsService.getById(id);
+                        ensureOwner(existing.getUser().getId(), userId);
                         savingsService.delete(id);
                         serverId = id;
                     }
@@ -165,6 +175,7 @@ public class SyncService {
                     case "UPDATE" -> {
                         Long id = requireServerId(p);
                         var goal = savingsService.getGoal(id);
+                        ensureOwner(goal.getUser().getId(), userId);
                         var saved = savingsService.updateGoal(id, p.path("title").asText(goal.getTitle()),
                             p.hasNonNull("targetAmount") ? p.path("targetAmount").decimalValue()
                                 : goal.getTargetAmount(),
@@ -175,6 +186,8 @@ public class SyncService {
                     }
                     case "DELETE" -> {
                         Long id = requireServerId(p);
+                        var goal = savingsService.getGoal(id);
+                        ensureOwner(goal.getUser().getId(), userId);
                         savingsService.deleteGoal(id);
                         serverId = id;
                     }
@@ -192,6 +205,8 @@ public class SyncService {
                     }
                     case "UPDATE" -> {
                         Long id = requireServerId(p);
+                        var existing = budgetService.getById(id);
+                        ensureOwner(existing.getUser().getId(), userId);
                         BudgetService.BudgetRequest req = objectMapper.convertValue(p,
                             BudgetService.BudgetRequest.class);
                         serverId = budgetService.update(id, req.categoryName(), req.allocatedAmount(),
@@ -199,6 +214,8 @@ public class SyncService {
                     }
                     case "DELETE" -> {
                         Long id = requireServerId(p);
+                        var existing = budgetService.getById(id);
+                        ensureOwner(existing.getUser().getId(), userId);
                         budgetService.delete(id);
                         serverId = id;
                     }
@@ -216,6 +233,13 @@ public class SyncService {
         processedRequestRepository.save(processed);
 
         return serverId;
+    }
+
+    private void ensureOwner(Long ownerId, Long userId) {
+        if (!ownerId.equals(userId)) {
+            throw new com.salarywise.common.exceptions.ApiException(
+                "Access denied", com.salarywise.common.exceptions.ErrorCode.FORBIDDEN, 403);
+        }
     }
 
     private Long requireServerId(JsonNode payload) {

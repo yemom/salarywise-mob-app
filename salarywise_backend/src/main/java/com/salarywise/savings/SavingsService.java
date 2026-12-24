@@ -52,6 +52,10 @@ public class SavingsService {
         if (goalId != null) {
             SavingsGoal goal = goalRepository.findById(goalId)
                 .orElseThrow(() -> new ResourceNotFoundException("Goal not found: " + goalId));
+            if (!goal.getUser().getId().equals(userId)) {
+                throw new com.salarywise.common.exceptions.ApiException(
+                    "Access denied", com.salarywise.common.exceptions.ErrorCode.FORBIDDEN, 403);
+            }
             saving.setGoal(goal);
             goal.setCurrentAmount(goal.getCurrentAmount().add(amount));
             goalRepository.save(goal);
@@ -65,7 +69,13 @@ public class SavingsService {
 
     @Transactional
     public void delete(Long id) {
-        savingRepository.deleteById(id);
+        Saving saving = getById(id);
+        if (saving.getGoal() != null) {
+            SavingsGoal goal = saving.getGoal();
+            goal.setCurrentAmount(goal.getCurrentAmount().subtract(saving.getAmount()).max(BigDecimal.ZERO));
+            goalRepository.save(goal);
+        }
+        savingRepository.delete(saving);
     }
 
     public List<SavingsGoal> getGoals(Long userId) {

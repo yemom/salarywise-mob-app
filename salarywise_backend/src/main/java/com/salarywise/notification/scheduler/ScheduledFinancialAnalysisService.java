@@ -95,6 +95,9 @@ public class ScheduledFinancialAnalysisService {
                 if (Boolean.TRUE.equals(result)) {
                     return true;
                 }
+                if (Boolean.FALSE.equals(result)) {
+                    return false; // Already analyzed within interval or schedule not found
+                }
             } catch (Exception e) {
                 log.error("10-day analysis failed for schedule {} (attempt {}/{}): {}",
                     scheduleId, attempt, MAX_RETRIES, e.getMessage());
@@ -138,7 +141,7 @@ public class ScheduledFinancialAnalysisService {
 
         // ---- Compare with the preceding 10-day period ----
         Instant prevEnd = start.minusSeconds(1);
-        Instant prevStart = prevEnd.minus(schedule.getIntervalDays(), ChronoUnit.DAYS);
+        Instant prevStart = start.minus(schedule.getIntervalDays(), ChronoUnit.DAYS);
         BigDecimal previousExpenses = expenseService.totalExpenses(user.getId(), prevStart, prevEnd);
 
         long observedDays = Math.max(1, ChronoUnit.DAYS.between(start, end) + 1);

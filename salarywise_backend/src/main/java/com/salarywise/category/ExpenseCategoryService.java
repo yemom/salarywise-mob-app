@@ -2,6 +2,8 @@ package com.salarywise.category;
 
 import com.salarywise.category.ExpenseCategory.CategoryType;
 import com.salarywise.common.exceptions.ResourceNotFoundException;
+import com.salarywise.user.User;
+import com.salarywise.user.UserRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -13,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ExpenseCategoryService {
 
     private final ExpenseCategoryRepository categoryRepository;
+    private final UserRepository userRepository;
 
     public List<ExpenseCategory> getByUser(Long userId) {
         return categoryRepository.findByUserIdOrderByNameAsc(userId);
@@ -32,8 +35,10 @@ public class ExpenseCategoryService {
         if (categoryRepository.findByUserIdAndName(userId, name).isPresent()) {
             throw new IllegalArgumentException("Category already exists: " + name);
         }
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("User not found: " + userId));
         ExpenseCategory category = new ExpenseCategory();
-        category.setUser(null); // set by controller from security context
+        category.setUser(user);
         category.setName(name);
         category.setCategoryType(type);
         category.setDefault(isDefault);

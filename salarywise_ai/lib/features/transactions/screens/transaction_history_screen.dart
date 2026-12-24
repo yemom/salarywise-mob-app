@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_router.dart';
+import '../../../app/theme/app_theme.dart';
+import '../../../app/widgets/common_widgets.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/amount_text.dart';
-import '../../../shared/widgets/app_card.dart';
-import '../../../shared/widgets/empty_state.dart';
 import '../providers/transaction_providers.dart';
 
 /// Searchable, filterable transaction history.
@@ -24,20 +24,106 @@ class TransactionHistoryScreen extends ConsumerWidget {
 
     // Group by date label
     final grouped = <String, List<TransactionItem>>{};
+    var totalIncome = 0;
+    var totalExpense = 0;
     for (final item in transactions) {
       grouped.putIfAbsent(Formatters.relativeDate(item.date), () => []).add(item);
+      if (item.isExpense) {
+        totalExpense += item.amountMinor;
+      } else {
+        totalIncome += item.amountMinor;
+      }
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Transaction history')),
+      appBar: AppBar(
+        title: const Text('Transactions'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton.icon(
+              onPressed: () => context.push(AppRoute.addExpense),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('New entry', style: TextStyle(fontSize: 12)),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+              padding: const EdgeInsets.fromLTRB(18, 6, 18, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.stitchSuccessSoft,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Total income',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.lightSuccess)),
+                          const SizedBox(height: 2),
+                          Text(
+                            '+${Formatters.money(totalIncome, currency)}',
+                            style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.lightSuccess),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.stitchCriticalSoft,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Total expenses',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.lightCritical)),
+                          const SizedBox(height: 2),
+                          Text(
+                            '-${Formatters.money(totalExpense, currency)}',
+                            style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.lightCritical),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 0),
               child: TextField(
                 decoration: InputDecoration(
-                  hintText: 'Search transactions',
+                  hintText: 'Search merchant, category or note...',
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: ref.watch(transactionSearchProvider).isEmpty
                       ? null
@@ -97,7 +183,7 @@ class TransactionHistoryScreen extends ConsumerWidget {
                           for (final item in entry.value)
                             Padding(
                               padding: const EdgeInsets.only(bottom: 8),
-                              child: AppCard(
+                              child: FinanceCard(
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 14, vertical: 10),
                                 onTap: () async {

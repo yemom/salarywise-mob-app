@@ -37,8 +37,11 @@ class PinService {
 
   /// Change the PIN after verifying the current one.
   Future<bool> changePin(String currentPin, String newPin) async {
+    if (newPin.isEmpty || newPin.length < 4) return false;
     if (!(await verifyPin(currentPin))) return false;
-    return await setPin(newPin);
+    final hash = _hashPin(newPin);
+    await _storage.setPinHash(hash);
+    return true;
   }
 
   /// Remove the PIN.

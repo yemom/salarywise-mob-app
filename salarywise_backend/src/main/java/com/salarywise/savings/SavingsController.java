@@ -46,7 +46,11 @@ public class SavingsController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteSaving(@CurrentUser User currentUser, @PathVariable Long id) {
-        savingsService.getById(id);
+        Saving saving = savingsService.getById(id);
+        if (!saving.getUser().getId().equals(currentUser.getId())) {
+            throw new com.salarywise.common.exceptions.ApiException(
+                "Access denied", com.salarywise.common.exceptions.ErrorCode.FORBIDDEN, 403);
+        }
         savingsService.delete(id);
         return ResponseEntity.ok(ApiResponse.ok("Saving deleted", null));
     }
@@ -73,6 +77,10 @@ public class SavingsController {
     public ResponseEntity<ApiResponse<SavingsService.SavingsGoalResponse>> updateGoal(@CurrentUser User currentUser,
             @PathVariable Long id, @Valid @RequestBody GoalRequest request) {
         SavingsGoal goal = savingsService.getGoal(id);
+        if (!goal.getUser().getId().equals(currentUser.getId())) {
+            throw new com.salarywise.common.exceptions.ApiException(
+                "Access denied", com.salarywise.common.exceptions.ErrorCode.FORBIDDEN, 403);
+        }
         SavingsGoal updated = savingsService.updateGoal(id, request.title(), request.targetAmount(),
             request.targetDate(), goal.getStatus());
         return ResponseEntity.ok(ApiResponse.ok("Goal updated",
@@ -81,7 +89,11 @@ public class SavingsController {
 
     @DeleteMapping("/goals/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteGoal(@CurrentUser User currentUser, @PathVariable Long id) {
-        savingsService.getGoal(id);
+        SavingsGoal goal = savingsService.getGoal(id);
+        if (!goal.getUser().getId().equals(currentUser.getId())) {
+            throw new com.salarywise.common.exceptions.ApiException(
+                "Access denied", com.salarywise.common.exceptions.ErrorCode.FORBIDDEN, 403);
+        }
         savingsService.deleteGoal(id);
         return ResponseEntity.ok(ApiResponse.ok("Goal deleted", null));
     }

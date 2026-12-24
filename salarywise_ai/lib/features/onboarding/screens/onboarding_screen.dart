@@ -127,7 +127,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
               child: SizedBox(
                 width: double.infinity,
-                child: FilledButton(
+                child: ElevatedButton(
                   onPressed: _next,
                   child: Text(_page == _pages.length - 1 ? 'Get started' : 'Next'),
                 ),

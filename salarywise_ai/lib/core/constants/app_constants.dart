@@ -30,12 +30,14 @@ class AppConstants {
   /// Notification channel IDs.
   static const String channelGeneral = 'salarywise_general';
   static const String channelAlerts = 'salarywise_alerts';
+  static const String channelCriticalAlerts = 'salarywise_critical_alerts';
   static const String channelAnalysis = 'salarywise_analysis';
 
   /// Notification IDs.
   static const int notificationDailySummary = 1001;
   static const int notificationAnalysisComplete = 1002;
   static const int notificationSalaryDepletion = 1003;
+  static const int notificationCriticalLowBalance = 1004;
 }
 
 enum SalaryFrequency {

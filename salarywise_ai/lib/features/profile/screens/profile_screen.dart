@@ -4,10 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_router.dart';
+import '../../../app/theme/app_theme.dart';
+import '../../../app/widgets/common_widgets.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/providers/financial_providers.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../shared/widgets/app_card.dart';
 import '../../income/providers/income_providers.dart';
 
 /// User profile and shortcuts.
@@ -22,76 +23,125 @@ class ProfileScreen extends ConsumerWidget {
     final user = userAsync.value;
     final pending = ref.watch(pendingSyncCountProvider).value ?? 0;
 
+    final name = user?.name ?? 'SalaryWise user';
+    final initials = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((s) => s.isNotEmpty)
+        .take(2)
+        .map((s) => s[0].toUpperCase())
+        .join();
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(title: const Text('Profile & Settings')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 100),
           children: [
-            AppCard(
+            FinanceCard(
               child: Row(
                 children: [
                   CircleAvatar(
-                    radius: 28,
-                    backgroundColor: theme.colorScheme.secondary.withValues(alpha: 0.15),
-                    child: Icon(Icons.person, size: 30, color: theme.colorScheme.secondary),
+                    radius: 26,
+                    backgroundColor: AppColors.stitchNavy,
+                    child: Text(
+                      initials.isEmpty ? 'SW' : initials,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(user?.name ?? 'SalaryWise user',
-                            style: theme.textTheme.titleLarge),
+                        Text(name,
+                            style: theme.textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700)),
                         const SizedBox(height: 2),
                         Text(
                           user?.salaryAmount == null
                               ? 'No salary set'
                               : 'Monthly salary: ${Formatters.money(user!.salaryAmount!, currency)}',
-                          style: theme.textTheme.bodyMedium,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.edit_outlined),
+                    icon: const Icon(Icons.settings_outlined),
                     onPressed: () => context.push(AppRoute.settings),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 12),
-            AppCard(
-              child: Row(
+            const SectionHeader(title: 'Intelligence & Automation'),
+            FinanceCard(
+              padding: EdgeInsets.zero,
+              child: Column(
                 children: [
-                  Icon(Icons.sync,
-                      color: pending > 0
-                          ? theme.colorScheme.tertiary
-                          : const Color(0xFF10B981)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Sync', style: theme.textTheme.titleMedium),
-                        Text(
-                          pending == 0
-                              ? 'All records saved on this device'
-                              : '$pending record(s) waiting to sync',
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                      ],
-                    ),
+                  ListTile(
+                    leading: const Icon(Icons.auto_awesome_outlined,
+                        color: AppColors.stitchBlue),
+                    title: const Text('10-Day Auto Analysis'),
+                    subtitle: const Text('Rolling cycle comparison & alerts'),
+                    trailing: const AppBadge(
+                        label: 'Active', color: AppColors.lightSuccess),
+                    onTap: () => context.push(AppRoute.recommendations),
                   ),
-                  TextButton(
-                    onPressed: () => ref.read(syncServiceProvider).syncNow(),
-                    child: const Text('Sync now'),
+                  ListTile(
+                    leading: const Icon(Icons.payments_outlined),
+                    title: const Text('Primary Currency'),
+                    subtitle: const Text('Multi-currency support'),
+                    trailing: AppBadge(
+                        label: currency, color: AppColors.stitchBlue),
+                    onTap: () => context.push(AppRoute.settings),
+                  ),
+                  ListTile(
+                    leading: Icon(Icons.sync_rounded,
+                        color: pending > 0
+                            ? AppColors.lightWarning
+                            : AppColors.lightSuccess),
+                    title: const Text('Cloud & Offline Sync'),
+                    subtitle: Text(
+                      pending == 0
+                          ? 'All records saved on this device'
+                          : '$pending record(s) waiting to sync',
+                    ),
+                    trailing: TextButton(
+                      onPressed: () => ref.read(syncServiceProvider).syncNow(),
+                      child: const Text('Sync'),
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            AppCard(
+            const SectionHeader(title: 'Security & Records'),
+            FinanceCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _MenuTile(
+                    icon: Icons.fingerprint_rounded,
+                    title: 'Biometric & PIN Lock',
+                    onTap: () => context.push(AppRoute.settings),
+                  ),
+                  _MenuTile(
+                    icon: Icons.picture_as_pdf_outlined,
+                    title: 'Export Financial Reports (PDF / CSV)',
+                    onTap: () => context.push(AppRoute.reports),
+                  ),
+                ],
+              ),
+            ),
+            const SectionHeader(title: 'Financial Tools'),
+            FinanceCard(
               padding: EdgeInsets.zero,
               child: Column(
                 children: [
@@ -105,7 +155,7 @@ class ProfileScreen extends ConsumerWidget {
                       onTap: () => context.push(AppRoute.expenseList)),
                   _MenuTile(
                       icon: Icons.pie_chart_outline,
-                      title: 'Budgets',
+                      title: 'Budgets & Reports',
                       onTap: () => context.push(AppRoute.budgets)),
                   _MenuTile(
                       icon: Icons.flag_outlined,
@@ -124,12 +174,8 @@ class ProfileScreen extends ConsumerWidget {
                       title: 'AI recommendations',
                       onTap: () => context.push(AppRoute.recommendations)),
                   _MenuTile(
-                      icon: Icons.picture_as_pdf_outlined,
-                      title: 'Reports & exports',
-                      onTap: () => context.push(AppRoute.reports)),
-                  _MenuTile(
                       icon: Icons.notifications_none,
-                      title: 'Notifications',
+                      title: 'Smart Alerts',
                       onTap: () => context.push(AppRoute.notifications)),
                   _MenuTile(
                       icon: Icons.settings_outlined,

@@ -73,6 +73,7 @@ final financialContextProvider = Provider<AsyncValue<FinancialContext>>((ref) {
   };
   final userRecord = user.value;
   final context = FinancialContext(
+    userId: userRecord?.id,
     currencyCode: currency,
     salaryMinor: userRecord?.salaryAmount ?? 0,
     salaryPaymentDay: userRecord?.salaryPaymentDate ?? 1,
@@ -92,6 +93,7 @@ final financialContextProvider = Provider<AsyncValue<FinancialContext>>((ref) {
               incomeType: i.incomeType,
               amountMinor: i.amount,
               date: i.date,
+              status: i.status,
             ))
         .toList(),
     savings: (savings.value ?? const <Saving>[])
@@ -99,7 +101,7 @@ final financialContextProvider = Provider<AsyncValue<FinancialContext>>((ref) {
         .toList(),
     budgets: (budgets.value ?? const <Budget>[])
         .map((b) => BudgetEntry(
-            category: categoryNames[b.categoryId] ?? 'Other',
+            category: categoryNames[b.categoryId] ?? b.categoryName,
             allocatedMinor: b.allocatedAmount))
         .toList(),
     now: DateTime.now(),

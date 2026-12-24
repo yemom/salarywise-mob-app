@@ -56,11 +56,9 @@ public class FinancialAnalysisService {
         LocalDate pStart = periodStart.atOffset(java.time.ZoneOffset.UTC).toLocalDate();
         LocalDate pEnd = periodEnd.atOffset(java.time.ZoneOffset.UTC).toLocalDate();
 
-        if (analysisRepository.existsByUserIdAndPeriodStartAndPeriodEnd(userId, pStart, pEnd)) {
-            throw new IllegalStateException("Analysis already exists for this period");
-        }
-
-        FinancialAnalysis analysis = new FinancialAnalysis();
+        FinancialAnalysis analysis = analysisRepository
+            .findByUserIdAndPeriodStartAndPeriodEnd(userId, pStart, pEnd)
+            .orElseGet(FinancialAnalysis::new);
         analysis.setUser(user);
         analysis.setAnalysisDate(Instant.now());
         analysis.setPeriodStart(pStart);
@@ -102,6 +100,10 @@ public class FinancialAnalysisService {
             return "critical";
         }
         if (totalIncome.compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal criticalThreshold = totalIncome.multiply(BigDecimal.valueOf(0.10));
+            if (availableBalance.compareTo(criticalThreshold) <= 0) {
+                return "critical";
+            }
             BigDecimal ratio = totalExpenses.divide(totalIncome, 4, RoundingMode.HALF_UP);
             if (ratio.compareTo(BigDecimal.valueOf(0.95)) >= 0) return "critical";
             if (ratio.compareTo(BigDecimal.valueOf(0.85)) >= 0) return "high";

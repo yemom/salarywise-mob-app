@@ -16,6 +16,9 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
     List<Budget> findByUserIdAndPeriodStartBetweenOrderByPeriodStartAsc(
             Long userId, LocalDate start, LocalDate end);
 
+    List<Budget> findByUserIdAndPeriodStartLessThanEqualAndPeriodEndGreaterThanEqualOrderByPeriodStartAsc(
+            Long userId, LocalDate end, LocalDate start);
+
     Optional<Budget> findByUserIdAndCategoryIdAndPeriodStartAndPeriodEnd(
             Long userId, Long categoryId, LocalDate periodStart, LocalDate periodEnd);
 

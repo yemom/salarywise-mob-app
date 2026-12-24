@@ -43,11 +43,10 @@ public class ChatbotService {
         String q = question.toLowerCase().trim();
         Instant now = Instant.now();
         LocalDate today = now.atOffset(ZoneOffset.UTC).toLocalDate();
-        Instant monthStart = today.withDayOfMonth(1).atStartOfDay().toInstant(ZoneOffset.UTC);
-        Instant monthEnd = today.withDayOfMonth(today.lengthOfMonth())
-            .atTime(23, 59, 59).toInstant(ZoneOffset.UTC);
-        Instant lastMonthStart = today.minusMonths(1).withDayOfMonth(1)
-            .atStartOfDay().toInstant(ZoneOffset.UTC);
+        var period = com.salarywise.ai.analysis.SalaryPeriodHelper.activePeriod(today, user.getSalaryPaymentDate());
+        Instant monthStart = period.startInstant();
+        Instant monthEnd = period.endInstant();
+        Instant lastMonthStart = period.startDate().minusMonths(1).atStartOfDay().toInstant(ZoneOffset.UTC);
         Instant lastMonthEnd = monthStart.minusSeconds(1);
 
         BigDecimal income = incomeService.totalIncome(userId, monthStart, now);
@@ -57,10 +56,26 @@ public class ChatbotService {
         String currency = user.getCurrency();
 
         String answer;
-        if (matches(q, "how much money", "balance", "available money")) {
-            answer = "Your available balance this month is " + fmt(balance) + " " + currency
-                + " (income " + fmt(income) + ", expenses " + fmt(expenses)
-                + ", savings " + fmt(savings) + ").";
+        if (matches(q, "percentage", "percent of my income", "income spent")) {
+            if (income.compareTo(BigDecimal.ZERO) <= 0) {
+                answer = "No confirmed income is recorded for this salary cycle yet.";
+            } else {
+                BigDecimal spentPct = expenses.divide(income, 4, RoundingMode.HALF_UP)
+                    .multiply(BigDecimal.valueOf(100)).setScale(1, RoundingMode.HALF_UP);
+                BigDecimal remPct = balance.divide(income, 4, RoundingMode.HALF_UP)
+                    .multiply(BigDecimal.valueOf(100)).setScale(1, RoundingMode.HALF_UP);
+                answer = "You have spent " + spentPct + "% of your confirmed income ("
+                    + fmt(expenses) + " of " + fmt(income) + " " + currency
+                    + "), leaving " + remPct + "% (" + fmt(balance) + " " + currency + ") available.";
+            }
+        } else if (matches(q, "why is my balance low", "balance low")) {
+            answer = "Your available balance is " + fmt(balance) + " " + currency
+                + " out of " + fmt(income) + " " + currency + " confirmed income. "
+                + biggestExpense(userId, monthStart, now, currency);
+        } else if (matches(q, "how much money", "balance", "available money", "salary do i have left")) {
+            answer = "Your available balance this cycle is " + fmt(balance) + " " + currency
+                + " (confirmed income " + fmt(income) + ", expenses " + fmt(expenses)
+                + ", net savings " + fmt(savings) + ").";
         } else if (matches(q, "spent this month", "how much did i spend", "expenses this month")) {
             answer = "You have spent " + fmt(expenses) + " " + currency + " so far this month.";
         } else if (matches(q, "biggest expense", "top expense", "largest expense")) {
@@ -119,6 +134,10 @@ public class ChatbotService {
 
     private String depletionAnswer(Long userId, BigDecimal balance, Instant start, Instant now,
             LocalDate today, String currency) {
+        if (balance.compareTo(BigDecimal.ZERO) <= 0) {
+            return "Your available balance is already " + fmt(balance) + " " + currency
+                + ". Avoid further non-essential spending until your next salary.";
+        }
         BigDecimal avgDaily = averageDaily(userId, start, now);
         if (avgDaily.compareTo(BigDecimal.ZERO) <= 0) {
             return "I don't have enough spending history to forecast depletion yet.";

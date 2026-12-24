@@ -1,5 +1,6 @@
 package com.salarywise.user;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.salarywise.common.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -23,6 +24,7 @@ public class User extends BaseEntity {
     @Column(nullable = false, unique = true, length = 200)
     private String email;
 
+    @JsonIgnore
     @Column(nullable = false, length = 255)
     private String passwordHash;
 

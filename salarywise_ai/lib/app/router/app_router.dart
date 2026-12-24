@@ -29,6 +29,7 @@ import '../../features/shell/main_shell.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/transactions/screens/transaction_history_screen.dart';
 import '../../core/database/salarywise_database.dart';
+import '../../core/services/notification_service.dart';
 
 /// Route names used throughout the application.
 abstract class AppRoute {
@@ -86,7 +87,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = _RouterRefresh(ref);
   ref.onDispose(refresh.dispose);
 
-  return GoRouter(
+  final router = GoRouter(
     initialLocation: AppRoute.splash,
     debugLogDiagnostics: false,
     refreshListenable: refresh,
@@ -209,4 +210,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           builder: (context, state) => const SettingsScreen()),
     ],
   );
+
+  NotificationService.onNotificationTapped = (_) {
+    final session = ref.read(sessionProvider);
+    if (session.initialized && session.onboarded && session.unlocked) {
+      router.push(AppRoute.notifications);
+    }
+  };
+
+  return router;
 });

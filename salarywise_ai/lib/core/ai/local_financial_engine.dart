@@ -36,25 +36,26 @@ class LocalFinancialEngine {
   }
 
   // ---------------------------------------------------------------------------
-  // Snapshot: Total Income - Total Expenses - Allocated Savings
+  // Snapshot: Confirmed Income - Confirmed Expenses - Net Savings
   // ---------------------------------------------------------------------------
   FinancialSnapshot buildSnapshot(FinancialContext context) {
-    final monthExpenses = _expensesThisMonth(context);
-    final monthIncomes = _incomesThisMonth(context);
-    final monthSavings = _savingsThisMonth(context);
+    final cycleExpenses = _expensesInCycle(context);
+    final cycleIncomes = _incomesInCycle(context);
+    final cycleSavings = _savingsInCycle(context);
 
-    final totalIncome = monthIncomes.fold<int>(0, (sum, e) => sum + e.amountMinor);
-    final totalExpenses = monthExpenses.fold<int>(0, (sum, e) => sum + e.amountMinor);
-    final totalSavings = monthSavings.fold<int>(0, (sum, e) => sum + e.amountMinor);
+    final totalIncome = cycleIncomes.fold<int>(0, (sum, e) => sum + e.amountMinor);
+    final totalExpenses = cycleExpenses.fold<int>(0, (sum, e) => sum + e.amountMinor);
+    final totalSavings = cycleSavings.fold<int>(0, (sum, e) => sum + e.amountMinor);
     final balance = totalIncome - totalExpenses - totalSavings;
 
-    final observedDays = math.max(1, context.now.day);
+    final periodStart = activePeriodStart(context);
+    final observedDays = math.max(
+        1, _dateOnly(context.now).difference(periodStart).inDays + 1);
     final averageDaily = totalExpenses ~/ observedDays;
 
     final budgetBase = totalIncome > 0 ? totalIncome : context.salaryMinor;
-    final consumed = totalExpenses + totalSavings;
     final utilization = budgetBase > 0
-        ? (consumed / budgetBase) * 100.0
+        ? (totalExpenses / budgetBase) * 100.0
         : 0.0;
 
     return FinancialSnapshot(
@@ -68,11 +69,42 @@ class LocalFinancialEngine {
     );
   }
 
+  /// Start date (date-only) of the active salary period based on [context.salaryPaymentDay].
+  DateTime activePeriodStart(FinancialContext context) {
+    final today = _dateOnly(context.now);
+    final payDay = context.salaryPaymentDay.clamp(1, 31);
+    final candidate = DateTime(
+      today.year,
+      today.month,
+      payDay.clamp(1, _daysInMonth(today.year, today.month)),
+    );
+    if (!candidate.isAfter(today)) return candidate;
+    final prevMonth = DateTime(today.year, today.month - 1, 1);
+    return DateTime(
+      prevMonth.year,
+      prevMonth.month,
+      payDay.clamp(1, _daysInMonth(prevMonth.year, prevMonth.month)),
+    );
+  }
+
+  /// Stable period identifier (YYYY-MM-DD) for deduplication keys.
+  String activePeriodId(FinancialContext context) =>
+      _formatDate(activePeriodStart(context));
+
   // ---------------------------------------------------------------------------
   // Salary forecasting
   // ---------------------------------------------------------------------------
   SalaryForecast forecastSalary(FinancialContext context, FinancialSnapshot snapshot) {
-    final avgDaily = snapshot.averageDailySpendingMinor;
+    final periodStart = activePeriodStart(context);
+    final observedDays = math.max(
+        1, _dateOnly(context.now).difference(periodStart).inDays + 1);
+    final variableTotal = _expensesInCycle(context)
+        .where((e) => !e.recurring)
+        .fold<int>(0, (sum, e) => sum + e.amountMinor);
+    final avgDaily = variableTotal > 0
+        ? variableTotal ~/ observedDays
+        : snapshot.averageDailySpendingMinor;
+
     final daysUntilSalary = daysUntilNextSalary(context);
     final historyDays = _historyDays(context);
 
@@ -141,14 +173,17 @@ class LocalFinancialEngine {
       final observedDays = math.max(1, today.difference(firstDate).inDays + 1);
       if (observedDays < 7) continue; // insufficient data - no alert
 
-      final total = records.fold<int>(0, (sum, r) => sum + r.amountMinor);
-      final averageDaily = total ~/ observedDays;
-      if (averageDaily <= 0) continue;
-
       final todaySpend = records
           .where((r) => _sameDay(r.date, context.now))
           .fold<int>(0, (sum, r) => sum + r.amountMinor);
       if (todaySpend <= 0) continue;
+
+      final priorTotal = records
+          .where((r) => !_sameDay(r.date, context.now) && !r.date.isAfter(context.now))
+          .fold<int>(0, (sum, r) => sum + r.amountMinor);
+      final priorDays = math.max(1, observedDays - 1);
+      final averageDaily = priorTotal ~/ priorDays;
+      if (averageDaily <= 0) continue;
 
       final multiplier = todaySpend / averageDaily;
       if (multiplier >= 2.5) {
@@ -174,6 +209,18 @@ class LocalFinancialEngine {
     final recommendations = <FinancialRecommendation>[];
     final currency = context.currencyCode;
     final income = snapshot.totalIncomeMinor;
+
+    if (snapshot.isCritical10Percent && snapshot.availableBalanceMinor >= 0) {
+      recommendations.add(FinancialRecommendation(
+        type: 'CRITICAL_LOW_BALANCE_10',
+        title: 'Critical: Less than 10% income remaining',
+        message: 'Your remaining balance is ${_money(snapshot.availableBalanceMinor, currency)} '
+            '(${snapshot.remainingIncomePercent.toStringAsFixed(1)}% of confirmed income). '
+            'Stop non-essential purchases and reserve remaining funds for essentials.',
+        amountMinor: snapshot.availableBalanceMinor,
+        priority: 'CRITICAL',
+      ));
+    }
 
     if (income > 0) {
       // 50/30/20 method
@@ -256,6 +303,19 @@ class LocalFinancialEngine {
       ));
     }
 
+    // Safe daily spending limit
+    if (snapshot.availableBalanceMinor > 0 && forecast.remainingDaysUntilSalary > 0) {
+      final safeDaily = snapshot.availableBalanceMinor ~/ forecast.remainingDaysUntilSalary;
+      recommendations.add(FinancialRecommendation(
+        type: 'SAFE_DAILY_LIMIT',
+        title: 'Safe daily spending limit',
+        message: 'Keep daily spending around ${_money(safeDaily, currency)}/day over the '
+            'next ${forecast.remainingDaysUntilSalary} days to last until your next salary.',
+        amountMinor: safeDaily,
+        priority: 'INFO',
+      ));
+    }
+
     // Emergency fund guidance: 3 months of average expenses
     if (snapshot.totalExpensesMinor > 0) {
       final emergencyTarget = snapshot.totalExpensesMinor * 3;
@@ -277,6 +337,7 @@ class LocalFinancialEngine {
   RiskLevel assessRisk(
       FinancialContext context, FinancialSnapshot snapshot, SalaryForecast forecast) {
     if (snapshot.availableBalanceMinor < 0) return RiskLevel.critical;
+    if (snapshot.isCritical10Percent) return RiskLevel.critical;
     final utilization = snapshot.budgetUtilizationPercent;
     if (utilization >= 95) return RiskLevel.critical;
     if (forecast.hasEnoughData && forecast.projectedEndBalanceMinor < 0) {
@@ -328,19 +389,40 @@ class LocalFinancialEngine {
 
     bool matches(List<String> terms) => terms.any(q.contains);
 
+    if (matches(['percent', '%', 'ratio', 'how much of my salary'])) {
+      if (snapshot.totalIncomeMinor <= 0) {
+        return 'No confirmed income has been recorded in this salary cycle yet.';
+      }
+      final spentPct =
+          (snapshot.totalExpensesMinor / snapshot.totalIncomeMinor * 100).clamp(0, 999);
+      return 'You have spent ${spentPct.toStringAsFixed(1)}% of your confirmed cycle income '
+          '(${_money(snapshot.totalExpensesMinor, currency)} of '
+          '${_money(snapshot.totalIncomeMinor, currency)}), with '
+          '${snapshot.remainingIncomePercent.toStringAsFixed(1)}% remaining.';
+    }
+    if (matches(['low balance', '10%', 'critical', 'alert', 'risk'])) {
+      if (snapshot.isCritical10Percent) {
+        return 'CRITICAL: Your available balance (${_money(snapshot.availableBalanceMinor, currency)}) '
+            'is ${snapshot.remainingIncomePercent.toStringAsFixed(1)}% of your confirmed cycle income '
+            '(below the 10% threshold). Pause non-essential spending until your next salary.';
+      }
+      return 'Your remaining balance is ${snapshot.remainingIncomePercent.toStringAsFixed(1)}% '
+          'of confirmed cycle income (${_money(snapshot.availableBalanceMinor, currency)}). '
+          'Current risk level: ${analysis.riskLevel.label}.';
+    }
     if (matches(['how much money', 'balance', 'do i have'])) {
-      return 'Your available balance this month is '
+      return 'Your available balance this cycle is '
           '${_money(snapshot.availableBalanceMinor, currency)} '
           '(income ${_money(snapshot.totalIncomeMinor, currency)}, '
           'expenses ${_money(snapshot.totalExpensesMinor, currency)}, '
           'savings ${_money(snapshot.totalSavingsMinor, currency)}).';
     }
     if (matches(['spent this month', 'how much did i spend', 'expenses this month'])) {
-      return 'You have spent ${_money(snapshot.totalExpensesMinor, currency)} so far this month.';
+      return 'You have spent ${_money(snapshot.totalExpensesMinor, currency)} so far this cycle.';
     }
     if (matches(['biggest expense', 'top expense', 'largest expense'])) {
-      final expenses = _expensesThisMonth(context);
-      if (expenses.isEmpty) return 'You have no expenses recorded this month yet.';
+      final expenses = _expensesInCycle(context);
+      if (expenses.isEmpty) return 'You have no expenses recorded this cycle yet.';
       final byCategory = <String, int>{};
       for (final e in expenses) {
         byCategory[e.category] = (byCategory[e.category] ?? 0) + e.amountMinor;
@@ -352,7 +434,7 @@ class LocalFinancialEngine {
     if (matches(['how much should i save', 'save', 'savings'])) {
       final target = snapshot.totalIncomeMinor * 20 ~/ 100;
       return 'A common guideline is 20% of income: '
-          '${_money(target, currency)} this month. You have saved '
+          '${_money(target, currency)} this cycle. You have saved '
           '${_money(snapshot.totalSavingsMinor, currency)}.';
     }
     if (matches(['can i afford', 'afford'])) {
@@ -361,6 +443,10 @@ class LocalFinancialEngine {
           'only buy if it leaves enough for essentials until your next salary.';
     }
     if (matches(['run out', 'depletion', 'last', 'when will my salary', 'shortage'])) {
+      if (snapshot.availableBalanceMinor <= 0) {
+        return 'Your spendable balance is already depleted (${_money(snapshot.availableBalanceMinor, currency)}), '
+            'with ${forecast.remainingDaysUntilSalary} days until your next salary.';
+      }
       if (!forecast.hasEnoughData) {
         return 'I need at least a few days of spending history to forecast that. '
             'Keep recording transactions and ask again.';
@@ -394,17 +480,36 @@ class LocalFinancialEngine {
   // ---------------------------------------------------------------------------
   // Helpers
   // ---------------------------------------------------------------------------
-  List<ExpenseEntry> _expensesThisMonth(FinancialContext context) => context.expenses
-      .where((e) => e.date.year == context.now.year && e.date.month == context.now.month)
-      .toList();
+  List<ExpenseEntry> _expensesInCycle(FinancialContext context) {
+    final start = activePeriodStart(context);
+    final end = _dateOnly(context.now);
+    return context.expenses.where((e) {
+      final d = _dateOnly(e.date);
+      return !d.isBefore(start) && !d.isAfter(end);
+    }).toList();
+  }
 
-  List<IncomeEntry> _incomesThisMonth(FinancialContext context) => context.incomes
-      .where((e) => e.date.year == context.now.year && e.date.month == context.now.month)
-      .toList();
+  List<IncomeEntry> _incomesInCycle(FinancialContext context) {
+    final start = activePeriodStart(context);
+    final end = _dateOnly(context.now);
+    return context.incomes.where((i) {
+      if (i.status != 'received') return false;
+      final d = _dateOnly(i.date);
+      return !d.isBefore(start) && !d.isAfter(end);
+    }).toList();
+  }
 
-  List<SavingEntry> _savingsThisMonth(FinancialContext context) => context.savings
-      .where((e) => e.date.year == context.now.year && e.date.month == context.now.month)
-      .toList();
+  List<SavingEntry> _savingsInCycle(FinancialContext context) {
+    final start = activePeriodStart(context);
+    final end = _dateOnly(context.now);
+    return context.savings.where((s) {
+      final d = _dateOnly(s.date);
+      return !d.isBefore(start) && !d.isAfter(end);
+    }).toList();
+  }
+
+  List<ExpenseEntry> _expensesThisMonth(FinancialContext context) =>
+      _expensesInCycle(context);
 
   /// Number of days covered by history (first record to today).
   int _historyDays(FinancialContext context) {

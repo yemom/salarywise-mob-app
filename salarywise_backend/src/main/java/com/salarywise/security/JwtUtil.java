@@ -86,6 +86,11 @@ public class JwtUtil {
         return userId == null ? null : userId.toString();
     }
 
+    public boolean isRefreshToken(String token) {
+        Object type = extractAllClaims(token).get("type");
+        return "refresh".equals(type);
+    }
+
     public boolean isTokenValid(String token, String userEmail) {
         final String email = extractEmail(token);
         return (email != null && email.equals(userEmail) && !isTokenExpired(token));

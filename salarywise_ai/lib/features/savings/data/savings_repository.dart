@@ -32,7 +32,8 @@ class SavingsRepository {
     if (goalId != null) {
       final goal = await _db.getSavingsGoal(goalId);
       if (goal != null) {
-        final newAmount = goal.currentAmount + amountMinor;
+        final delta = savingsType == 'withdrawal' ? -amountMinor : amountMinor;
+        final newAmount = (goal.currentAmount + delta).clamp(0, 1 << 62);
         await (_db.update(_db.savingsGoals)..where((t) => t.id.equals(goalId))).write(
           SavingsGoalsCompanion(
             currentAmount: Value(newAmount),
@@ -57,6 +58,25 @@ class SavingsRepository {
   }
 
   Future<void> deleteSaving(int id) async {
+    final existing = await (_db.select(_db.savings)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (existing != null && existing.goalId != null) {
+      final goal = await _db.getSavingsGoal(existing.goalId!);
+      if (goal != null) {
+        final delta =
+            existing.savingsType == 'withdrawal' ? existing.amount : -existing.amount;
+        final newAmount = (goal.currentAmount + delta).clamp(0, 1 << 62);
+        await (_db.update(_db.savingsGoals)
+              ..where((t) => t.id.equals(goal.id)))
+            .write(
+          SavingsGoalsCompanion(
+            currentAmount: Value(newAmount),
+            status: Value(newAmount >= goal.targetAmount ? 'completed' : 'active'),
+          ),
+        );
+      }
+    }
     await _db.deleteSaving(id);
     await _sync.enqueue(entityType: 'SAVING', action: 'DELETE', localId: id,
         payload: {'serverId': id});

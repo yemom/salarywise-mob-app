@@ -1,15 +1,22 @@
 package com.salarywise.ai.forecasting;
 
+import com.salarywise.ai.analysis.SalaryPeriodHelper;
+import com.salarywise.expense.Expense;
 import com.salarywise.expense.ExpenseService;
+import com.salarywise.income.Income;
 import com.salarywise.income.IncomeService;
 import com.salarywise.savings.SavingsService;
+import com.salarywise.user.User;
+import com.salarywise.user.UserRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,59 +29,80 @@ public class ForecastingService {
     private final ExpenseService expenseService;
     private final IncomeService incomeService;
     private final SavingsService savingsService;
+    private final UserRepository userRepository;
 
     public ForecastResult forecast(Long userId, BigDecimal availableBalance,
             BigDecimal averageDailySpending, Instant periodStart, Instant periodEnd) {
 
         Instant now = Instant.now();
-        // Next salary date: use user's salary payment date. For simplicity compute days
-        // until the next occurrence of the payment date in the current month.
-        Long daysUntilNextSalary = 30L; // default fallback
-        try {
-            daysUntilNextSalary = daysUntilNextSalary(now);
-        } catch (Exception ignored) {}
+        LocalDate today = now.atOffset(ZoneOffset.UTC).toLocalDate();
+        Integer paymentDay = userRepository.findById(userId)
+            .map(User::getSalaryPaymentDate)
+            .orElse(1);
 
-        BigDecimal predictedExpenses = averageDailySpending.multiply(BigDecimal.valueOf(daysUntilNextSalary))
+        long daysUntilNextSalary = SalaryPeriodHelper.daysUntilNextSalary(today, paymentDay);
+
+        // Exclude future-dated transactions and separate variable vs recurring expenses
+        Instant historyEnd = periodEnd.isBefore(now) ? periodEnd : now;
+        List<Expense> periodExpenses = expenseService.getByUserAndDateRange(userId, periodStart, historyEnd);
+        BigDecimal variableDailySpending = averageDailySpending;
+        if (!periodExpenses.isEmpty()) {
+            BigDecimal variableTotal = periodExpenses.stream()
+                .filter(e -> !Boolean.TRUE.equals(e.getRecurring())
+                    && e.getExpenseType() != Expense.ExpenseType.fixed)
+                .map(Expense::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+            long observedDays = Math.max(1,
+                ChronoUnit.DAYS.between(
+                    periodStart.atOffset(ZoneOffset.UTC).toLocalDate(),
+                    historyEnd.atOffset(ZoneOffset.UTC).toLocalDate()) + 1);
+            if (variableTotal.compareTo(BigDecimal.ZERO) > 0) {
+                variableDailySpending = variableTotal.divide(BigDecimal.valueOf(observedDays), 2, RoundingMode.HALF_UP);
+            }
+        }
+
+        BigDecimal effectiveDaily = variableDailySpending.compareTo(BigDecimal.ZERO) > 0
+            ? variableDailySpending
+            : averageDailySpending;
+
+        BigDecimal predictedExpenses = effectiveDaily.multiply(BigDecimal.valueOf(daysUntilNextSalary))
             .setScale(2, RoundingMode.HALF_UP);
 
         BigDecimal predictedEndBalance = availableBalance.subtract(predictedExpenses)
             .setScale(2, RoundingMode.HALF_UP);
 
         LocalDate predictedDepletionDate = null;
-        if (averageDailySpending.compareTo(BigDecimal.ZERO) > 0
+        if (effectiveDaily.compareTo(BigDecimal.ZERO) > 0
             && availableBalance.compareTo(BigDecimal.ZERO) > 0) {
-            Long depletionDays = availableBalance.divide(averageDailySpending, 2, RoundingMode.HALF_UP)
-                .longValue();
-            predictedDepletionDate = now.atOffset(ZoneOffset.UTC).toLocalDate().plusDays(depletionDays);
+            long depletionDays = availableBalance.divide(effectiveDaily, 0, RoundingMode.DOWN).longValue();
+            predictedDepletionDate = today.plusDays(depletionDays);
         }
 
-        BigDecimal averageWeeklySpending = averageDailySpending.multiply(BigDecimal.valueOf(7))
+        BigDecimal averageWeeklySpending = effectiveDaily.multiply(BigDecimal.valueOf(7))
             .setScale(2, RoundingMode.HALF_UP);
 
-        // Confidence based on historical data availability
         Double confidence = calculateConfidence(userId, now.minus(90, ChronoUnit.DAYS), now);
 
-        return new ForecastResult(averageDailySpending, averageWeeklySpending, predictedExpenses,
+        return new ForecastResult(effectiveDaily, averageWeeklySpending, predictedExpenses,
             predictedEndBalance, predictedDepletionDate, BigDecimal.valueOf(daysUntilNextSalary), confidence);
     }
 
-    private Long daysUntilNextSalary(Instant now) {
-        java.time.LocalDate today = now.atOffset(ZoneOffset.UTC).toLocalDate();
-        // Default payment date = 1st of month if unknown; compute next occurrence
-        int paymentDay = 1;
-        java.time.LocalDate next = java.time.LocalDate.of(today.getYear(), today.getMonth(), paymentDay);
-        if (!next.isAfter(today)) {
-            next = next.plusMonths(1);
-        }
-        return ChronoUnit.DAYS.between(today, next);
-    }
-
     private Double calculateConfidence(Long userId, Instant start, Instant end) {
-        int historyDays = expenseService.getByUserAndDateRange(userId, start, end).size()
-            + incomeService.getByUser(userId).size();
-        if (historyDays >= 30) return 0.9;
-        if (historyDays >= 15) return 0.7;
-        if (historyDays >= 5) return 0.5;
+        Set<LocalDate> observedDates = new HashSet<>();
+        for (Expense e : expenseService.getByUserAndDateRange(userId, start, end)) {
+            if (!e.getTransactionDate().isAfter(end)) {
+                observedDates.add(e.getTransactionDate().atOffset(ZoneOffset.UTC).toLocalDate());
+            }
+        }
+        for (Income i : incomeService.getByUserAndDateRange(userId, start, end)) {
+            if (!i.getTransactionDate().isAfter(end)) {
+                observedDates.add(i.getTransactionDate().atOffset(ZoneOffset.UTC).toLocalDate());
+            }
+        }
+        int historyDays = observedDates.size();
+        if (historyDays >= 21) return 0.9;
+        if (historyDays >= 10) return 0.7;
+        if (historyDays >= 3) return 0.5;
         return 0.2;
     }
 }

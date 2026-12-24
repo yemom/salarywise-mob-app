@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_config.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/notifications/push_notification_service.dart';
 import '../../../core/services/secure_storage_service.dart';
 import '../../../core/providers/core_providers.dart';
 
@@ -53,6 +54,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         accessToken: result['token'] as String,
         refreshToken: result['refreshToken'] as String? ?? '',
       );
+      await PushNotificationService().registerTokenWithBackend();
       await ref.read(syncServiceProvider).syncNow();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

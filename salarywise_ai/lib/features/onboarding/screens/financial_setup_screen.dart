@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_router.dart';
+import '../../../app/theme/app_theme.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/money.dart';
@@ -95,20 +96,37 @@ class _FinancialSetupScreenState extends ConsumerState<FinancialSetupScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Financial setup')),
+      appBar: AppBar(
+        title: const Text('SalaryWise AI'),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 16),
+            child: Center(
+              child: Text(
+                'Step 1 of 2',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.stitchMutedText,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Form(
           key: _formKey,
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              Text('Tell us about your money',
+              Text('Set up your salary profile',
                   style: theme.textTheme.headlineMedium),
               const SizedBox(height: 8),
               Text(
-                'This stays on your device and powers your personalized analysis.',
+                'Tailor your cycle, currency (ETB default), and savings goals — all stored offline.',
                 style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 24),
               TextFormField(
@@ -155,37 +173,48 @@ class _FinancialSetupScreenState extends ConsumerState<FinancialSetupScreen> {
                 ],
               ),
               const SizedBox(height: 16),
+              Text('Salary schedule',
+                  style: theme.textTheme.labelLarge
+                      ?.copyWith(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 8),
               Row(
                 children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _paymentDayController,
-                      decoration:
-                          const InputDecoration(labelText: 'Salary payment day'),
-                      keyboardType: TextInputType.number,
-                      validator: (v) {
-                        final day = int.tryParse(v ?? '');
-                        return (day == null || day < 1 || day > 31)
-                            ? '1 - 31'
-                            : null;
-                      },
+                  for (final option in const [
+                    ('monthly', 'Monthly'),
+                    ('biweekly', 'Biweekly'),
+                    ('weekly', 'Weekly'),
+                    ('custom', 'Custom'),
+                  ])
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: ChoiceChip(
+                          label: SizedBox(
+                            width: double.infinity,
+                            child: Text(
+                              option.$2,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ),
+                          selected: _frequency == option.$1,
+                          onSelected: (_) =>
+                              setState(() => _frequency = option.$1),
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _frequency,
-                      decoration: const InputDecoration(labelText: 'Frequency'),
-                      items: const [
-                        DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
-                        DropdownMenuItem(value: 'weekly', child: Text('Weekly')),
-                        DropdownMenuItem(value: 'biweekly', child: Text('Biweekly')),
-                        DropdownMenuItem(value: 'custom', child: Text('Custom')),
-                      ],
-                      onChanged: (v) => setState(() => _frequency = v ?? 'monthly'),
-                    ),
-                  ),
                 ],
+              ),
+              const SizedBox(height: 16),
+              TextFormField(
+                controller: _paymentDayController,
+                decoration:
+                    const InputDecoration(labelText: 'Salary payment day (1 - 31)'),
+                keyboardType: TextInputType.number,
+                validator: (v) {
+                  final day = int.tryParse(v ?? '');
+                  return (day == null || day < 1 || day > 31) ? '1 - 31' : null;
+                },
               ),
               const SizedBox(height: 16),
               TextFormField(
@@ -246,14 +275,15 @@ class _FinancialSetupScreenState extends ConsumerState<FinancialSetupScreen> {
                 ],
               ),
               const SizedBox(height: 32),
-              FilledButton(
+              ElevatedButton(
                 onPressed: _saving ? null : _submit,
                 child: _saving
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Continue'),
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : const Text('Continue to PIN Setup'),
               ),
               const SizedBox(height: 16),
             ],

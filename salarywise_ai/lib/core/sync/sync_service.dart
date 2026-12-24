@@ -145,6 +145,9 @@ class SyncService {
 
     await _mergeIncomes(result['incomes']);
     await _mergeExpenses(result['expenses']);
+    await _mergeGoals(result['goals']);
+    await _mergeSavings(result['savings']);
+    await _mergeBudgets(result['budgets']);
   }
 
   Future<void> _mergeIncomes(Object? raw) async {
@@ -191,6 +194,85 @@ class SyncService {
         paymentMethod: item['paymentMethod'] as String? ?? 'cash',
         description: Value(item['description'] as String?),
         isRecurring: Value(item['recurring'] == true),
+      ));
+    }
+  }
+
+  Future<void> _mergeGoals(Object? raw) async {
+    if (raw is! List) return;
+    final existing = await _db.getAllSavingsGoals();
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final title = item['title'] as String? ?? '';
+      final target = _toMinor(item['targetAmount']);
+      if (title.isEmpty || target <= 0) continue;
+      if (existing.any((g) => g.title == title && g.targetAmount == target)) {
+        continue;
+      }
+      final current = _toMinor(item['currentAmount']);
+      final targetDate =
+          DateTime.tryParse(item['targetDate'] as String? ?? '');
+      await _db.insertSavingsGoal(SavingsGoalsCompanion.insert(
+        title: title,
+        targetAmount: target,
+        currentAmount: Value(current),
+        targetDate: Value(targetDate),
+        status: Value(item['status'] as String? ?? 'active'),
+      ));
+    }
+  }
+
+  Future<void> _mergeSavings(Object? raw) async {
+    if (raw is! List) return;
+    final existing = await _db.getAllSavings();
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final amount = _toMinor(item['amount']);
+      final date =
+          DateTime.tryParse(item['transactionDate'] as String? ?? '');
+      if (amount <= 0 || date == null) continue;
+      final desc = item['description'] as String?;
+      if (existing.any((s) =>
+          s.amount == amount &&
+          s.date.year == date.year &&
+          s.date.month == date.month &&
+          s.date.day == date.day &&
+          s.description == desc)) {
+        continue;
+      }
+      await _db.insertSaving(SavingsCompanion.insert(
+        amount: amount,
+        date: date,
+        savingsType: Value(item['savingsType'] as String? ?? 'manual'),
+        goalId: Value((item['goalId'] as num?)?.toInt()),
+        description: Value(desc),
+      ));
+    }
+  }
+
+  Future<void> _mergeBudgets(Object? raw) async {
+    if (raw is! List) return;
+    final existing = await _db.getAllBudgets();
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final amount = _toMinor(item['amount']);
+      final start = DateTime.tryParse(item['periodStart'] as String? ?? '');
+      final end = DateTime.tryParse(item['periodEnd'] as String? ?? '');
+      if (amount <= 0 || start == null || end == null) continue;
+      final categoryId = (item['categoryId'] as num?)?.toInt();
+      if (existing.any((b) =>
+          b.categoryId == categoryId &&
+          b.allocatedAmount == amount &&
+          b.periodStart.year == start.year &&
+          b.periodStart.month == start.month &&
+          b.periodStart.day == start.day)) {
+        continue;
+      }
+      await _db.insertBudget(BudgetsCompanion.insert(
+        categoryId: Value(categoryId),
+        allocatedAmount: amount,
+        periodStart: start,
+        periodEnd: end,
       ));
     }
   }

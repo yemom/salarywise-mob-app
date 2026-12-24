@@ -50,12 +50,43 @@ public class AnomalyDetectionService {
             : BigDecimal.ZERO;
 
         if (previousDaily.compareTo(BigDecimal.ZERO) > 0
-            && currentDaily.compareTo(previousDaily.multiply(BigDecimal.valueOf(sensitivityMultiplier.longValue()))) > 0) {
+            && currentDaily.compareTo(previousDaily.multiply(BigDecimal.valueOf(sensitivityMultiplier))) > 0) {
             Double multiplier = currentDaily.divide(previousDaily, 2, RoundingMode.HALF_UP).doubleValue();
             anomalies.add(new Anomaly(
                 "Overall Spending", currentDaily, previousDaily, multiplier,
-                "Your daily spending (" + currentDaily + ") is " + String.format("%.1f", multiplier)
-                + "x your usual average (" + previousDaily + ").", "WARNING"));
+                "Your daily spending (" + currentDaily + " " + user.getCurrency() + ") is "
+                + String.format("%.1f", multiplier) + "x your usual average ("
+                + previousDaily + " " + user.getCurrency() + ").",
+                multiplier >= 4.0 ? "HIGH" : "WARNING"));
+        }
+
+        // Per-category anomaly detection (compare current vs previous period by category)
+        var currentExpenses = expenseService.getByUserAndDateRange(userId, periodStart, periodEnd);
+        var previousExpenses = expenseService.getByUserAndDateRange(userId, prevStart, prevEnd);
+        if (!currentExpenses.isEmpty() && !previousExpenses.isEmpty()) {
+            var currentByCategory = currentExpenses.stream()
+                .collect(java.util.stream.Collectors.groupingBy(
+                    e -> e.getCategory() == null ? "Other" : e.getCategory().getName(),
+                    java.util.stream.Collectors.reducing(BigDecimal.ZERO,
+                        com.salarywise.expense.Expense::getAmount, BigDecimal::add)));
+            var prevByCategory = previousExpenses.stream()
+                .collect(java.util.stream.Collectors.groupingBy(
+                    e -> e.getCategory() == null ? "Other" : e.getCategory().getName(),
+                    java.util.stream.Collectors.reducing(BigDecimal.ZERO,
+                        com.salarywise.expense.Expense::getAmount, BigDecimal::add)));
+            for (var entry : currentByCategory.entrySet()) {
+                BigDecimal prevCat = prevByCategory.getOrDefault(entry.getKey(), BigDecimal.ZERO);
+                if (prevCat.compareTo(BigDecimal.ZERO) > 0
+                    && entry.getValue().compareTo(prevCat.multiply(BigDecimal.valueOf(sensitivityMultiplier))) > 0) {
+                    double mult = entry.getValue().divide(prevCat, 2, RoundingMode.HALF_UP).doubleValue();
+                    anomalies.add(new Anomaly(
+                        entry.getKey(), entry.getValue(), prevCat, mult,
+                        "Your " + entry.getKey() + " spending (" + entry.getValue() + " " + user.getCurrency()
+                        + ") is " + String.format("%.1f", mult) + "x your previous period ("
+                        + prevCat + " " + user.getCurrency() + ").",
+                        mult >= 4.0 ? "HIGH" : "WARNING"));
+                }
+            }
         }
 
         return anomalies;

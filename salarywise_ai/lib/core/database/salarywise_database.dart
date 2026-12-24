@@ -303,6 +303,24 @@ class SalaryWiseDatabase extends _$SalaryWiseDatabase {
     return result.isNotEmpty;
   }
 
+  /// Whether an active (unrecovered) notification with [notificationTypeKey] exists.
+  Future<bool> hasActiveNotificationType(String notificationTypeKey) async {
+    final result = await (select(appNotifications)
+          ..where((t) => t.notificationType.equals(notificationTypeKey)))
+        .get();
+    return result.isNotEmpty;
+  }
+
+  /// Marks any active notification with [notificationTypeKey] as recovered so
+  /// a future threshold crossing can trigger a fresh alert.
+  Future<void> markNotificationTypeRecovered(String notificationTypeKey) async {
+    await (update(appNotifications)
+          ..where((t) => t.notificationType.equals(notificationTypeKey)))
+        .write(AppNotificationsCompanion(
+      notificationType: Value('$notificationTypeKey:RECOVERED'),
+    ));
+  }
+
   // -------------------------------------------------------------------------
   // Settings
   // -------------------------------------------------------------------------

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_config.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/notifications/push_notification_service.dart';
 import '../../../core/services/secure_storage_service.dart';
 import '../../../core/providers/core_providers.dart';
 
@@ -51,6 +52,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       final refreshToken = result['refreshToken'] as String? ?? '';
       await SecureStorageService().saveTokens(
           accessToken: token, refreshToken: refreshToken);
+      await PushNotificationService().registerTokenWithBackend();
       await ref.read(syncServiceProvider).syncNow();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

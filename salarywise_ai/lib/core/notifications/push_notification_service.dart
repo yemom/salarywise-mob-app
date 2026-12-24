@@ -54,6 +54,7 @@ class PushNotificationService {
 
       messaging.onTokenRefresh.listen((newToken) {
         _token = newToken;
+        registerTokenWithBackend();
       });
 
       FirebaseMessaging.onMessage.listen(_onForegroundMessage);
@@ -84,11 +85,16 @@ class PushNotificationService {
   Future<void> _onForegroundMessage(RemoteMessage message) async {
     final notification = message.notification;
     if (notification == null) return;
+    final priority = message.data['priority']?.toString().toUpperCase();
+    final channelId = message.data['channelId']?.toString() ??
+        (priority == 'CRITICAL'
+            ? AppConstants.channelCriticalAlerts
+            : AppConstants.channelAlerts);
     await NotificationService().show(
       id: message.messageId.hashCode,
       title: notification.title ?? 'SalaryWise AI',
       body: notification.body ?? '',
-      channelId: AppConstants.channelAlerts,
+      channelId: channelId,
     );
   }
 }

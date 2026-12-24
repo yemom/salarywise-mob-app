@@ -28,12 +28,14 @@ class IncomeEntry {
   final String incomeType;
   final int amountMinor;
   final DateTime date;
+  final String status;
 
   const IncomeEntry({
     required this.category,
     required this.incomeType,
     required this.amountMinor,
     required this.date,
+    this.status = 'received',
   });
 }
 
@@ -55,6 +57,7 @@ class BudgetEntry {
 
 /// Everything the engine needs, assembled from the local database.
 class FinancialContext {
+  final int? userId;
   final String currencyCode;
   final int salaryMinor;
   final int salaryPaymentDay;
@@ -66,6 +69,7 @@ class FinancialContext {
   final DateTime now;
 
   const FinancialContext({
+    this.userId,
     required this.currencyCode,
     required this.salaryMinor,
     required this.salaryPaymentDay,
@@ -114,6 +118,18 @@ class FinancialSnapshot {
     required this.averageDailySpendingMinor,
     required this.currencyCode,
   });
+
+  /// Remaining spendable income percentage (0..100). Returns 0 when income <= 0.
+  double get remainingIncomePercent {
+    if (totalIncomeMinor <= 0) return 0.0;
+    return ((availableBalanceMinor / totalIncomeMinor) * 100.0).clamp(0.0, 100.0);
+  }
+
+  /// Whether remaining spendable balance is <= 10% of confirmed cycle income.
+  bool get isCritical10Percent {
+    if (totalIncomeMinor <= 0) return false;
+    return availableBalanceMinor * 10 <= totalIncomeMinor;
+  }
 }
 
 /// Salary forecasting output.

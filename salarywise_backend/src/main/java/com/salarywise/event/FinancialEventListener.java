@@ -56,6 +56,20 @@ public class FinancialEventListener {
     @Async("financialEventExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onIncomeUpdated(FinancialEvents.IncomeUpdatedEvent event) {
+        handle(event.userId(), "IncomeUpdated");
+    }
+
+    @Async("financialEventExecutor")
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void onIncomeDeleted(FinancialEvents.IncomeDeletedEvent event) {
+        handle(event.userId(), "IncomeDeleted");
+    }
+
+    @Async("financialEventExecutor")
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onSavingsCreated(FinancialEvents.SavingsCreatedEvent event) {
         handle(event.userId(), "SavingsCreated");
     }

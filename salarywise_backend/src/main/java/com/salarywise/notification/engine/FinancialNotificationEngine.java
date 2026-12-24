@@ -1,15 +1,16 @@
 package com.salarywise.notification.engine;
 
+import com.salarywise.ai.analysis.SalaryPeriodHelper;
 import com.salarywise.ai.anomaly.AnomalyDetectionService;
-import com.salarywise.ai.forecasting.ForecastingService;
+import com.salarywise.budget.Budget;
 import com.salarywise.budget.BudgetRepository;
-import com.salarywise.category.ExpenseCategoryRepository;
 import com.salarywise.expense.Expense;
 import com.salarywise.expense.ExpenseService;
 import com.salarywise.income.IncomeService;
 import com.salarywise.notification.Notification;
 import com.salarywise.notification.NotificationPreference;
 import com.salarywise.notification.NotificationPreferenceRepository;
+import com.salarywise.notification.NotificationRepository;
 import com.salarywise.notification.service.NotificationService;
 import com.salarywise.savings.SavingsService;
 import com.salarywise.user.User;
@@ -20,9 +21,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -43,12 +42,11 @@ public class FinancialNotificationEngine {
 
     private final NotificationService notificationService;
     private final NotificationPreferenceRepository preferenceRepository;
+    private final NotificationRepository notificationRepository;
     private final IncomeService incomeService;
     private final ExpenseService expenseService;
     private final SavingsService savingsService;
     private final BudgetRepository budgetRepository;
-    private final ExpenseCategoryRepository categoryRepository;
-    private final ForecastingService forecastingService;
     private final AnomalyDetectionService anomalyDetectionService;
 
     // ------------------------------------------------------------------
@@ -59,72 +57,137 @@ public class FinancialNotificationEngine {
         NotificationPreference prefs = getOrCreatePreferences(user);
         Instant now = Instant.now();
         LocalDate today = now.atOffset(ZoneOffset.UTC).toLocalDate();
-        Instant monthStart = today.withDayOfMonth(1).atStartOfDay().toInstant(ZoneOffset.UTC);
-        Instant monthEnd = today.withDayOfMonth(today.lengthOfMonth())
-            .atTime(23, 59, 59).toInstant(ZoneOffset.UTC);
+        SalaryPeriodHelper.SalaryPeriod period =
+            SalaryPeriodHelper.activePeriod(today, user.getSalaryPaymentDate());
+        Instant cycleStart = period.startInstant();
+        Instant cycleEnd = period.endInstant().isBefore(now) ? period.endInstant() : now;
 
         int count = 0;
+        // Critical 10% remaining income alert is always evaluated by default
+        count += evaluateCriticalLowBalance10Percent(user, period, cycleStart, cycleEnd);
+
         if (Boolean.TRUE.equals(prefs.getSpendingAlerts())) {
-            count += evaluateSpendingThresholds(user, prefs, monthStart, now, today);
-            count += evaluateCategoryBudgets(user, monthStart, now);
-            count += evaluateAnomalies(user, monthStart, now);
+            count += evaluateSpendingThresholds(user, prefs, period, cycleStart, cycleEnd, today);
+            count += evaluateCategoryBudgets(user, period.startDate(), today, cycleStart, cycleEnd);
+            count += evaluateAnomalies(user, cycleStart, cycleEnd, today);
         }
         if (Boolean.TRUE.equals(prefs.getForecastAlerts())) {
-            count += evaluateSalaryDepletion(user, monthStart, now, today);
+            count += evaluateSalaryDepletion(user, period, cycleStart, cycleEnd, today);
         }
         if (Boolean.TRUE.equals(prefs.getSavingsAlerts())) {
-            count += evaluateSavings(user, monthStart, now);
+            count += evaluateSavings(user, cycleStart, cycleEnd, period.startDate());
         }
         return count;
     }
 
     // ------------------------------------------------------------------
-    // Rule 1: Spending thresholds (70/85/95% of available budget)
+    // Mandatory Rule: Critical 10% Remaining Income Alert + Recovery
     // ------------------------------------------------------------------
-    private int evaluateSpendingThresholds(User user, NotificationPreference prefs,
-            Instant monthStart, Instant now, LocalDate today) {
-        BigDecimal income = incomeService.totalIncome(user.getId(), monthStart, now);
-        BigDecimal expenses = expenseService.totalExpenses(user.getId(), monthStart, now);
-        BigDecimal savings = savingsService.totalSavings(user.getId(), monthStart, now);
-        // Budget base: income (if any), else user's configured salary
-        BigDecimal budgetBase = income.compareTo(BigDecimal.ZERO) > 0 ? income : user.getSalaryAmount();
-        if (budgetBase.compareTo(BigDecimal.ZERO) <= 0 || expenses.compareTo(BigDecimal.ZERO) <= 0) {
+    private int evaluateCriticalLowBalance10Percent(User user, SalaryPeriodHelper.SalaryPeriod period,
+            Instant cycleStart, Instant cycleEnd) {
+        BigDecimal confirmedIncome = incomeService.totalIncome(user.getId(), cycleStart, cycleEnd);
+        if (confirmedIncome.compareTo(BigDecimal.ZERO) <= 0) {
+            return 0; // Never divide by zero or warn with zero confirmed income
+        }
+
+        BigDecimal expenses = expenseService.totalExpenses(user.getId(), cycleStart, cycleEnd);
+        BigDecimal netSavings = savingsService.totalSavings(user.getId(), cycleStart, cycleEnd);
+        BigDecimal spendableBalance = confirmedIncome.subtract(expenses).subtract(netSavings);
+        BigDecimal criticalThreshold = confirmedIncome.multiply(BigDecimal.valueOf(0.10))
+            .setScale(2, RoundingMode.HALF_UP);
+
+        String dedupKey = "LOW_BALANCE_10_PERCENT_" + user.getId() + "_" + period.periodId();
+
+        if (spendableBalance.compareTo(criticalThreshold) <= 0) {
+            // Suppress duplicate alerts while the same critical condition remains active
+            if (!notificationRepository.findByUserIdAndDeduplicationKey(user.getId(), dedupKey).isEmpty()) {
+                return 0;
+            }
+            BigDecimal remainingPct = spendableBalance.max(BigDecimal.ZERO)
+                .divide(confirmedIncome, 4, RoundingMode.HALF_UP)
+                .multiply(BigDecimal.valueOf(100))
+                .setScale(2, RoundingMode.HALF_UP);
+            String currency = user.getCurrency() == null ? "ETB" : user.getCurrency();
+            String message = "You have only " + spendableBalance + " " + currency
+                + " remaining (" + remainingPct + "% of your " + confirmedIncome + " " + currency
+                + " confirmed income; critical threshold is " + criticalThreshold + " " + currency
+                + "). Stop unnecessary purchases and reserve your remaining money for essential expenses "
+                + "until your next salary payment.";
+
+            return notify(user, Notification.NotificationType.SPENDING_THRESHOLD,
+                Notification.Priority.CRITICAL,
+                "CRITICAL: Your Salary Is Almost Finished!",
+                message,
+                dedupKey, null, null, spendableBalance, criticalThreshold, currency);
+        } else {
+            // Recovery condition: balance rose above the 10% threshold.
+            // Mark any active unrecovered key as recovered so future crossings can alert again.
+            List<Notification> active = notificationRepository
+                .findByUserIdAndDeduplicationKey(user.getId(), dedupKey);
+            if (!active.isEmpty()) {
+                String recoveredSuffix = ":RECOVERED:" + Instant.now().toEpochMilli();
+                for (Notification n : active) {
+                    n.setDeduplicationKey(dedupKey + recoveredSuffix);
+                }
+                notificationRepository.saveAll(active);
+            }
             return 0;
         }
-        BigDecimal consumed = expenses.add(savings);
-        BigDecimal utilization = consumed.divide(budgetBase, 4, RoundingMode.HALF_UP)
-            .multiply(BigDecimal.valueOf(100));
-        BigDecimal remaining = budgetBase.subtract(consumed).max(BigDecimal.ZERO);
+    }
 
-        int warning = prefs.getWarningThreshold();
-        int critical = prefs.getCriticalThreshold();
+    // ------------------------------------------------------------------
+    // Rule 1: Spending thresholds (70/85/95% of confirmed income / budget base)
+    // ------------------------------------------------------------------
+    private int evaluateSpendingThresholds(User user, NotificationPreference prefs,
+            SalaryPeriodHelper.SalaryPeriod period, Instant cycleStart, Instant cycleEnd, LocalDate today) {
+        BigDecimal income = incomeService.totalIncome(user.getId(), cycleStart, cycleEnd);
+        BigDecimal expenses = expenseService.totalExpenses(user.getId(), cycleStart, cycleEnd);
+        BigDecimal netSavings = savingsService.totalSavings(user.getId(), cycleStart, cycleEnd);
+
+        BigDecimal budgetBase = income.compareTo(BigDecimal.ZERO) > 0 ? income : user.getSalaryAmount();
+        if (budgetBase == null || budgetBase.compareTo(BigDecimal.ZERO) <= 0
+                || expenses.compareTo(BigDecimal.ZERO) <= 0) {
+            return 0;
+        }
+
+        BigDecimal utilization = expenses.divide(budgetBase, 4, RoundingMode.HALF_UP)
+            .multiply(BigDecimal.valueOf(100));
+        BigDecimal remaining = budgetBase.subtract(expenses).subtract(netSavings).max(BigDecimal.ZERO);
+
+        int warning = prefs.getWarningThreshold() == null ? 70 : prefs.getWarningThreshold();
+        int critical = prefs.getCriticalThreshold() == null ? 95 : prefs.getCriticalThreshold();
+        String currency = user.getCurrency() == null ? "ETB" : user.getCurrency();
 
         int count = 0;
         if (utilization.compareTo(BigDecimal.valueOf(critical)) >= 0) {
             count += notify(user, Notification.NotificationType.SPENDING_THRESHOLD,
                 Notification.Priority.CRITICAL,
                 "Critical: budget almost exhausted",
-                "Critical warning! Only " + percent(100 - utilization.intValue())
-                    + "% of your monthly budget remains (" + remaining + " " + user.getCurrency()
-                    + "). Avoid non-essential spending.",
-                "SPENDING_THRESHOLD:" + critical + ":" + today.getYear() + "-" + today.getMonthValue(),
-                null, null, consumed, budgetBase, user.getCurrency());
-        } else if (utilization.compareTo(BigDecimal.valueOf(85)) >= 0) {
+                "You have spent " + utilization.setScale(0, RoundingMode.HALF_UP) + "% ("
+                    + expenses + " of " + budgetBase + " " + currency + ") of your cycle budget. "
+                    + "Remaining spendable balance: " + remaining + " " + currency
+                    + ". Avoid non-essential spending.",
+                "SPENDING_THRESHOLD:" + critical + ":" + period.periodId(),
+                null, null, expenses, budgetBase, currency);
+        } else if (utilization.compareTo(BigDecimal.valueOf(85)) >= 0 && warning < 85) {
             count += notify(user, Notification.NotificationType.SPENDING_THRESHOLD,
                 Notification.Priority.HIGH,
-                "High spending: 85% used",
-                "Your monthly spending has reached 85%. Consider reducing non-essential expenses. Remaining: "
-                    + remaining + " " + user.getCurrency() + ".",
-                "SPENDING_THRESHOLD:85:" + today.getYear() + "-" + today.getMonthValue(),
-                null, null, consumed, budgetBase, user.getCurrency());
+                "High spending: " + utilization.setScale(0, RoundingMode.HALF_UP) + "% used",
+                "Your spending has reached " + utilization.setScale(0, RoundingMode.HALF_UP)
+                    + "% (" + expenses + " of " + budgetBase + " " + currency
+                    + "). Consider reducing non-essential expenses. Remaining: "
+                    + remaining + " " + currency + ".",
+                "SPENDING_THRESHOLD:85:" + period.periodId(),
+                null, null, expenses, budgetBase, currency);
         } else if (utilization.compareTo(BigDecimal.valueOf(warning)) >= 0) {
             count += notify(user, Notification.NotificationType.SPENDING_THRESHOLD,
                 Notification.Priority.WARNING,
-                "Spending at " + warning + "%",
-                "You have spent " + warning + "% of your monthly budget. Your remaining budget is "
-                    + remaining + " " + user.getCurrency() + ".",
-                "SPENDING_THRESHOLD:" + warning + ":" + today.getYear() + "-" + today.getMonthValue(),
-                null, null, consumed, budgetBase, user.getCurrency());
+                "Spending at " + utilization.setScale(0, RoundingMode.HALF_UP) + "%",
+                "You have spent " + utilization.setScale(0, RoundingMode.HALF_UP)
+                    + "% of your cycle budget (" + expenses + " of " + budgetBase + " " + currency
+                    + "). Remaining: " + remaining + " " + currency + ".",
+                "SPENDING_THRESHOLD:" + warning + ":" + period.periodId(),
+                null, null, expenses, budgetBase, currency);
         }
         return count;
     }
@@ -132,21 +195,25 @@ public class FinancialNotificationEngine {
     // ------------------------------------------------------------------
     // Rule 2: Category budgets
     // ------------------------------------------------------------------
-    private int evaluateCategoryBudgets(User user, Instant monthStart, Instant now) {
-        List<com.salarywise.budget.Budget> budgets = budgetRepository
-            .findByUserIdAndPeriodStartBetweenOrderByPeriodStartAsc(user.getId(),
-                monthStart.atOffset(ZoneOffset.UTC).toLocalDate(),
-                now.atOffset(ZoneOffset.UTC).toLocalDate());
+    private int evaluateCategoryBudgets(User user, LocalDate cycleStartDate, LocalDate today,
+            Instant cycleStart, Instant cycleEnd) {
+        List<Budget> budgets = budgetRepository
+            .findByUserIdAndPeriodStartLessThanEqualAndPeriodEndGreaterThanEqualOrderByPeriodStartAsc(
+                user.getId(), today, cycleStartDate);
         int count = 0;
-        for (com.salarywise.budget.Budget budget : budgets) {
+        String currency = user.getCurrency() == null ? "ETB" : user.getCurrency();
+        for (Budget budget : budgets) {
             if (budget.getAllocatedAmount().compareTo(BigDecimal.ZERO) <= 0) continue;
+            Instant bStart = budget.getPeriodStart().atStartOfDay().toInstant(ZoneOffset.UTC);
+            Instant bEnd = budget.getPeriodEnd().atTime(23, 59, 59).toInstant(ZoneOffset.UTC);
+            if (bEnd.isAfter(cycleEnd)) bEnd = cycleEnd;
+
             BigDecimal spent;
             if (budget.getCategory() != null) {
                 spent = expenseService.totalExpensesByCategory(user.getId(),
-                    budget.getCategory().getId(), monthStart, now);
+                    budget.getCategory().getId(), bStart, bEnd);
             } else {
-                // Budget without a category link: match by category name
-                spent = expenseService.getByUserAndDateRange(user.getId(), monthStart, now).stream()
+                spent = expenseService.getByUserAndDateRange(user.getId(), bStart, bEnd).stream()
                     .filter(e -> e.getCategory() != null
                         && e.getCategory().getName().equalsIgnoreCase(budget.getCategoryName()))
                     .map(Expense::getAmount)
@@ -159,13 +226,13 @@ public class FinancialNotificationEngine {
                     utilization.compareTo(BigDecimal.valueOf(100)) >= 0
                         ? Notification.Priority.HIGH : Notification.Priority.WARNING,
                     "Category budget: " + budget.getCategoryName(),
-                    "You have used " + utilization.intValue() + "% of your "
+                    "You have used " + utilization.setScale(0, RoundingMode.HALF_UP) + "% of your "
                         + budget.getCategoryName() + " budget (" + spent + " of "
-                        + budget.getAllocatedAmount() + " " + user.getCurrency()
+                        + budget.getAllocatedAmount() + " " + currency
                         + "). Consider controlling additional expenses until your next salary.",
                     "CATEGORY_BUDGET:" + budget.getCategoryName() + ":" + budget.getPeriodStart(),
                     budget.getCategoryName(), null, spent, budget.getAllocatedAmount(),
-                    user.getCurrency());
+                    currency);
             }
         }
         return count;
@@ -174,17 +241,17 @@ public class FinancialNotificationEngine {
     // ------------------------------------------------------------------
     // Rule 3: Unusual spending (anomaly detection)
     // ------------------------------------------------------------------
-    private int evaluateAnomalies(User user, Instant monthStart, Instant now) {
+    private int evaluateAnomalies(User user, Instant cycleStart, Instant cycleEnd, LocalDate today) {
         Double sensitivity = 2.0;
         List<AnomalyDetectionService.Anomaly> anomalies =
-            anomalyDetectionService.detect(user.getId(), monthStart, now, sensitivity);
+            anomalyDetectionService.detect(user.getId(), cycleStart, cycleEnd, sensitivity);
         int count = 0;
         for (AnomalyDetectionService.Anomaly anomaly : anomalies) {
             count += notify(user, Notification.NotificationType.SPENDING_ANOMALY,
-                Notification.Priority.WARNING,
+                "HIGH".equals(anomaly.severity()) ? Notification.Priority.HIGH : Notification.Priority.WARNING,
                 "Unusual spending detected",
                 anomaly.message(),
-                "ANOMALY:" + anomaly.category() + ":" + LocalDate.now(),
+                "ANOMALY:" + anomaly.category() + ":" + today,
                 anomaly.category(), null, anomaly.actualAmount(), anomaly.expectedAmount(),
                 user.getCurrency());
         }
@@ -194,35 +261,30 @@ public class FinancialNotificationEngine {
     // ------------------------------------------------------------------
     // Rule 4: Salary depletion forecast
     // ------------------------------------------------------------------
-    private int evaluateSalaryDepletion(User user, Instant monthStart, Instant now, LocalDate today) {
-        BigDecimal income = incomeService.totalIncome(user.getId(), monthStart, now);
-        BigDecimal expenses = expenseService.totalExpenses(user.getId(), monthStart, now);
-        BigDecimal savings = savingsService.totalSavings(user.getId(), monthStart, now);
+    private int evaluateSalaryDepletion(User user, SalaryPeriodHelper.SalaryPeriod period,
+            Instant cycleStart, Instant cycleEnd, LocalDate today) {
+        BigDecimal income = incomeService.totalIncome(user.getId(), cycleStart, cycleEnd);
+        BigDecimal expenses = expenseService.totalExpenses(user.getId(), cycleStart, cycleEnd);
+        BigDecimal savings = savingsService.totalSavings(user.getId(), cycleStart, cycleEnd);
         BigDecimal balance = income.subtract(expenses).subtract(savings);
-        // Insufficient data: never warn a user who has no financial activity yet.
+
         if (income.compareTo(BigDecimal.ZERO) == 0 && expenses.compareTo(BigDecimal.ZERO) == 0) {
             return 0;
         }
+        String currency = user.getCurrency() == null ? "ETB" : user.getCurrency();
         if (balance.compareTo(BigDecimal.ZERO) <= 0) {
             return notify(user, Notification.NotificationType.SALARY_DEPLETION,
                 Notification.Priority.CRITICAL,
                 "Your balance is exhausted",
-                "Your available balance is " + balance + " " + user.getCurrency()
+                "Your available balance is " + balance + " " + currency
                     + ". Your next salary is expected on day " + user.getSalaryPaymentDate()
                     + ". Avoid further non-essential spending.",
-                "DEPLETION:ZERO:" + today.getYear() + "-" + today.getMonthValue(), null, null,
-                balance, BigDecimal.ZERO, user.getCurrency());
+                "DEPLETION:ZERO:" + period.periodId(), null, null,
+                balance, BigDecimal.ZERO, currency);
         }
-        long observedDays = Math.max(1, ChronoUnit.DAYS.between(monthStart, now) + 1);
+        long observedDays = Math.max(1, ChronoUnit.DAYS.between(period.startDate(), today) + 1);
         BigDecimal avgDaily = expenses.divide(BigDecimal.valueOf(observedDays), 2, RoundingMode.HALF_UP);
-
-        // Days until next salary payment
-        LocalDate nextSalary = LocalDate.of(today.getYear(), today.getMonth(),
-            Math.min(user.getSalaryPaymentDate(), today.lengthOfMonth()));
-        if (!nextSalary.isAfter(today)) {
-            nextSalary = nextSalary.plusMonths(1);
-        }
-        long daysUntilSalary = ChronoUnit.DAYS.between(today, nextSalary);
+        long daysUntilSalary = SalaryPeriodHelper.daysUntilNextSalary(today, user.getSalaryPaymentDate());
 
         if (avgDaily.compareTo(BigDecimal.ZERO) <= 0) {
             return 0;
@@ -232,12 +294,12 @@ public class FinancialNotificationEngine {
             return notify(user, Notification.NotificationType.SALARY_DEPLETION,
                 Notification.Priority.CRITICAL,
                 "Your salary may run out early",
-                "At your current spending rate (" + avgDaily + " " + user.getCurrency()
-                    + "/day), your remaining " + balance + " " + user.getCurrency()
+                "At your current spending rate (" + avgDaily + " " + currency
+                    + "/day), your remaining " + balance + " " + currency
                     + " may last only " + lastsDays + " days, but your next salary is expected in "
                     + daysUntilSalary + " days. You may experience a shortage. Review upcoming expenses.",
                 "DEPLETION:EARLY:" + today, null, null, balance,
-                avgDaily.multiply(BigDecimal.valueOf(daysUntilSalary)), user.getCurrency());
+                avgDaily.multiply(BigDecimal.valueOf(daysUntilSalary)), currency);
         }
         return 0;
     }
@@ -245,8 +307,9 @@ public class FinancialNotificationEngine {
     // ------------------------------------------------------------------
     // Rule 5: Savings progress
     // ------------------------------------------------------------------
-    private int evaluateSavings(User user, Instant monthStart, Instant now) {
+    private int evaluateSavings(User user, Instant cycleStart, Instant cycleEnd, LocalDate cycleStartDate) {
         int count = 0;
+        String currency = user.getCurrency() == null ? "ETB" : user.getCurrency();
         for (com.salarywise.savings.SavingsGoal goal : savingsService.getGoals(user.getId())) {
             if (goal.getTargetAmount().compareTo(BigDecimal.ZERO) <= 0) continue;
             BigDecimal pct = goal.getCurrentAmount().divide(goal.getTargetAmount(), 4, RoundingMode.HALF_UP)
@@ -256,22 +319,22 @@ public class FinancialNotificationEngine {
                     Notification.Priority.SUCCESS,
                     "Savings goal reached!",
                     "Congratulations! You reached your goal '" + goal.getTitle() + "' ("
-                        + goal.getTargetAmount() + " " + user.getCurrency() + ").",
+                        + goal.getTargetAmount() + " " + currency + ").",
                     "SAVINGS_GOAL_REACHED:" + goal.getId(), null, null,
-                    goal.getCurrentAmount(), goal.getTargetAmount(), user.getCurrency());
+                    goal.getCurrentAmount(), goal.getTargetAmount(), currency);
             } else if (pct.compareTo(BigDecimal.valueOf(50)) >= 0) {
                 count += notify(user, Notification.NotificationType.SAVINGS_PROGRESS,
                     Notification.Priority.SUCCESS,
                     "Halfway to your savings goal",
                     "You have saved " + goal.getCurrentAmount() + " of "
-                        + goal.getTargetAmount() + " " + user.getCurrency()
+                        + goal.getTargetAmount() + " " + currency
                         + " toward '" + goal.getTitle() + "'.",
                     "SAVINGS_GOAL_50:" + goal.getId(), null, null,
-                    goal.getCurrentAmount(), goal.getTargetAmount(), user.getCurrency());
+                    goal.getCurrentAmount(), goal.getTargetAmount(), currency);
             }
         }
 
-        BigDecimal monthlySaved = savingsService.totalSavings(user.getId(), monthStart, now);
+        BigDecimal monthlySaved = savingsService.totalSavings(user.getId(), cycleStart, cycleEnd);
         BigDecimal target = user.getMonthlySavingsTarget();
         if (target != null && target.compareTo(BigDecimal.ZERO) > 0
             && monthlySaved.compareTo(target) < 0) {
@@ -279,9 +342,9 @@ public class FinancialNotificationEngine {
                 Notification.Priority.INFO,
                 "Monthly savings target not reached",
                 "You have saved " + monthlySaved + " of your " + target + " "
-                    + user.getCurrency() + " monthly savings target.",
-                "SAVINGS_TARGET_GAP:" + monthStart, null, null,
-                monthlySaved, target, user.getCurrency());
+                    + currency + " monthly savings target.",
+                "SAVINGS_TARGET_GAP:" + cycleStartDate, null, null,
+                monthlySaved, target, currency);
         }
         return count;
     }
@@ -314,11 +377,16 @@ public class FinancialNotificationEngine {
     // ------------------------------------------------------------------
     @Transactional
     public int notifyAnalysisComplete(User user, String summary) {
+        NotificationPreference prefs = getOrCreatePreferences(user);
+        if (!Boolean.TRUE.equals(prefs.getAnalysisUpdates())) {
+            return 0;
+        }
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
         return notify(user, Notification.NotificationType.ANALYSIS_COMPLETE,
             Notification.Priority.INFO,
-            "Your financial analysis is ready",
+            "Your 10-day AI financial report is ready",
             summary,
-            "ANALYSIS_COMPLETE:" + LocalDate.now(), null, null,
+            "ANALYSIS_COMPLETE:" + today, null, null,
             null, null, user.getCurrency());
     }
 
@@ -338,13 +406,13 @@ public class FinancialNotificationEngine {
     @Transactional
     public NotificationPreference updatePreferences(User user, NotificationPreference updates) {
         NotificationPreference existing = getOrCreatePreferences(user);
-        existing.setSpendingAlerts(updates.getSpendingAlerts());
-        existing.setSavingsAlerts(updates.getSavingsAlerts());
-        existing.setForecastAlerts(updates.getForecastAlerts());
-        existing.setDailySummary(updates.getDailySummary());
-        existing.setAnalysisUpdates(updates.getAnalysisUpdates());
-        existing.setWarningThreshold(updates.getWarningThreshold());
-        existing.setCriticalThreshold(updates.getCriticalThreshold());
+        if (updates.getSpendingAlerts() != null) existing.setSpendingAlerts(updates.getSpendingAlerts());
+        if (updates.getSavingsAlerts() != null) existing.setSavingsAlerts(updates.getSavingsAlerts());
+        if (updates.getForecastAlerts() != null) existing.setForecastAlerts(updates.getForecastAlerts());
+        if (updates.getDailySummary() != null) existing.setDailySummary(updates.getDailySummary());
+        if (updates.getAnalysisUpdates() != null) existing.setAnalysisUpdates(updates.getAnalysisUpdates());
+        if (updates.getWarningThreshold() != null) existing.setWarningThreshold(updates.getWarningThreshold());
+        if (updates.getCriticalThreshold() != null) existing.setCriticalThreshold(updates.getCriticalThreshold());
         existing.setUpdatedAt(Instant.now());
         return preferenceRepository.save(existing);
     }
@@ -356,9 +424,5 @@ public class FinancialNotificationEngine {
             user, type, priority, title, message, dedupKey, category, transactionId,
             actual, expected, currency);
         return result.isPresent() ? 1 : 0;
-    }
-
-    private String percent(int value) {
-        return String.valueOf(Math.max(0, value));
     }
 }

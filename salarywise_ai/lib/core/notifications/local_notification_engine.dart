@@ -1,4 +1,4 @@
-
+import '../ai/local_financial_engine.dart';
 import '../ai/models.dart';
 import '../constants/app_constants.dart';
 import '../database/salarywise_database.dart';
@@ -24,8 +24,8 @@ class LocalAlert {
 /// On-device financial notification decision engine.
 ///
 /// Mirrors the backend rules so critical alerts keep working offline:
-/// spending thresholds, depletion risk, anomalies, savings progress and
-/// positive feedback - all with deduplication and cooldown to prevent spam.
+/// 10% critical remaining income alert (with recovery), spending thresholds,
+/// depletion risk, anomalies, savings progress and positive feedback.
 class LocalNotificationEngine {
   LocalNotificationEngine(this._db, this._notificationService);
 
@@ -45,12 +45,54 @@ class LocalNotificationEngine {
   }) async {
     if (!notificationsEnabled) return const [];
 
-    final alerts = <LocalAlert>[];
+    final generated = <LocalAlert>[];
     final snapshot = analysis.snapshot;
     final forecast = analysis.forecast;
     final utilization = snapshot.budgetUtilizationPercent;
+    const engine = LocalFinancialEngine();
+    final periodId = engine.activePeriodId(context);
+    final userIdKey = context.userId ?? 1;
+    final lowBalanceKey = 'LOW_BALANCE_10_PERCENT_${userIdKey}_$periodId';
 
-    // 1. Spending thresholds (based on remaining budget, not raw salary).
+    // 0. Mandatory Critical 10% Remaining Income Alert (with recovery)
+    if (snapshot.totalIncomeMinor > 0) {
+      final threshold10Minor = (snapshot.totalIncomeMinor * 10) ~/ 100;
+      if (snapshot.availableBalanceMinor <= threshold10Minor) {
+        final alreadyActive = await _db.hasActiveNotificationType(lowBalanceKey);
+        if (!alreadyActive) {
+          final remPct = snapshot.remainingIncomePercent;
+          final alert = LocalAlert(
+            title: 'CRITICAL: Your Salary Is Almost Finished!',
+            message:
+                'You have only ${_money(snapshot.availableBalanceMinor, context.currencyCode)} '
+                'remaining (${remPct.toStringAsFixed(2)}% of your confirmed income; '
+                'critical threshold is ${_money(threshold10Minor, context.currencyCode)}). '
+                'Stop unnecessary purchases and reserve your remaining money for essential expenses.',
+            type: lowBalanceKey,
+            priority: 'CRITICAL',
+            channelId: AppConstants.channelCriticalAlerts,
+          );
+          final rowId = await _db.insertAppNotification(AppNotificationsCompanion.insert(
+            title: alert.title,
+            message: alert.message,
+            notificationType: alert.type,
+          ));
+          await _notificationService.show(
+            id: rowId,
+            title: alert.title,
+            body: alert.message,
+            channelId: alert.channelId,
+          );
+          generated.add(alert);
+        }
+      } else {
+        await _db.markNotificationTypeRecovered(lowBalanceKey);
+      }
+    }
+
+    final alerts = <LocalAlert>[];
+
+    // 1. Spending thresholds (based on confirmed expenses vs budget base).
     if (utilization >= criticalThreshold) {
       alerts.add(LocalAlert(
         title: 'Critical: budget almost exhausted',
@@ -60,21 +102,22 @@ class LocalNotificationEngine {
             'Avoid non-essential spending.',
         type: 'SPENDING_THRESHOLD',
         priority: 'CRITICAL',
-        channelId: AppConstants.channelAlerts,
+        channelId: AppConstants.channelCriticalAlerts,
       ));
-    } else if (utilization >= 85) {
+    } else if (utilization >= 85 && warningThreshold < 85) {
       alerts.add(LocalAlert(
-        title: 'High spending: 85% used',
-        message: 'You have used 85% of your budget. Consider reducing non-essential '
-            'expenses. Remaining: ${_money(_remaining(context, snapshot), context.currencyCode)}.',
+        title: 'High spending: ${utilization.toStringAsFixed(0)}% used',
+        message: 'You have used ${utilization.toStringAsFixed(0)}% of your budget. '
+            'Consider reducing non-essential expenses. '
+            'Remaining: ${_money(_remaining(context, snapshot), context.currencyCode)}.',
         type: 'SPENDING_THRESHOLD',
         priority: 'HIGH',
         channelId: AppConstants.channelAlerts,
       ));
     } else if (utilization >= warningThreshold) {
       alerts.add(LocalAlert(
-        title: 'Spending at $warningThreshold%',
-        message: 'You have used $warningThreshold% of your budget. '
+        title: 'Spending at ${utilization.toStringAsFixed(0)}%',
+        message: 'You have used ${utilization.toStringAsFixed(0)}% of your budget. '
             'Remaining: ${_money(_remaining(context, snapshot), context.currencyCode)}.',
         type: 'SPENDING_THRESHOLD',
         priority: 'WARNING',
@@ -91,7 +134,9 @@ class LocalNotificationEngine {
 
       if (projectedShortfall || depletesBeforeSalary) {
         final lastsDays = snapshot.averageDailySpendingMinor > 0
-            ? snapshot.availableBalanceMinor ~/ snapshot.averageDailySpendingMinor
+            ? (snapshot.availableBalanceMinor > 0
+                ? snapshot.availableBalanceMinor ~/ snapshot.averageDailySpendingMinor
+                : 0)
             : forecast.remainingDaysUntilSalary;
         alerts.add(LocalAlert(
           title: 'Your salary may run out early',
@@ -102,7 +147,7 @@ class LocalNotificationEngine {
               'money for essentials.',
           type: 'SALARY_DEPLETION',
           priority: 'CRITICAL',
-          channelId: AppConstants.channelAlerts,
+          channelId: AppConstants.channelCriticalAlerts,
         ));
       }
     }
@@ -150,7 +195,6 @@ class LocalNotificationEngine {
     }
 
     // Persist + show, respecting deduplication.
-    final generated = <LocalAlert>[];
     for (final alert in alerts) {
       final cooldown = alert.type == 'SPENDING_ANOMALY'
           ? _anomalyCooldownMinutes
@@ -179,7 +223,7 @@ class LocalNotificationEngine {
   /// Emits the "analysis complete" notification for the 10-day analysis.
   Future<bool> notifyAnalysisComplete(String summary, {bool notificationsEnabled = true}) async {
     if (!notificationsEnabled) return false;
-    const title = 'Your financial analysis is ready';
+    const title = 'Your 10-day AI financial report is ready';
     if (await _db.hasRecentDuplicateNotification(title, summary, _thresholdCooldownMinutes)) {
       return false;
     }

@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -29,6 +30,7 @@ public class ExpenseCategoryController {
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<ExpenseCategory>> getCategory(@CurrentUser User currentUser, @PathVariable Long id) {
         ExpenseCategory category = categoryService.getById(id);
+        ensureOwner(category, currentUser);
         return ResponseEntity.ok(ApiResponse.ok(category));
     }
 
@@ -43,14 +45,22 @@ public class ExpenseCategoryController {
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<ExpenseCategory>> updateCategory(@CurrentUser User currentUser,
             @PathVariable Long id, @Valid @RequestBody CategoryRequest request) {
+        ensureOwner(categoryService.getById(id), currentUser);
         ExpenseCategory category = categoryService.update(id, request.name(), request.type(), request.isDefault());
         return ResponseEntity.ok(ApiResponse.ok("Category updated", category));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteCategory(@CurrentUser User currentUser, @PathVariable Long id) {
+        ensureOwner(categoryService.getById(id), currentUser);
         categoryService.delete(id);
         return ResponseEntity.ok(ApiResponse.ok("Category deleted", null));
+    }
+
+    private static void ensureOwner(ExpenseCategory category, User currentUser) {
+        if (category.getUser() == null || !category.getUser().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException("Access denied");
+        }
     }
 
     public record CategoryRequest(String name, ExpenseCategory.CategoryType type, boolean isDefault) {}

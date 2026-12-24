@@ -22,5 +22,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     boolean existsByUserIdAndDeduplicationKeyAndDetectedAtAfter(
             Long userId, String deduplicationKey, Instant after);
 
+    List<Notification> findByUserIdAndDeduplicationKey(Long userId, String deduplicationKey);
+
     List<Notification> findByUserIdAndDetectedAtAfterOrderByDetectedAtDesc(Long userId, Instant after);
 }

@@ -1,21 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:salarywise_ai/core/constants/app_constants.dart';
 
-/// Premium fintech color palette.
+/// Premium fintech color palette aligned with the Google Stitch design system.
 class AppColors {
   AppColors._();
 
+  // Stitch Design System Tokens
+  static const Color stitchNavy = Color(0xFF0F172A);
+  static const Color stitchNavyContainer = Color(0xFF1E293B);
+  static const Color stitchBlue = Color(0xFF0052FF);
+  static const Color stitchBlueSoft = Color(0xFFEFF6FF);
+  static const Color stitchBlueBorder = Color(0xFFBFDBFE);
+  static const Color stitchBronze = Color(0xFF5C4018);
+  static const Color stitchBronzeSoft = Color(0xFFFEF3C7);
+  static const Color stitchBorder = Color(0xFFE2E8F0);
+  static const Color stitchMutedText = Color(0xFF64748B);
+  static const Color stitchSuccessSoft = Color(0xFFDCFCE7);
+  static const Color stitchWarningSoft = Color(0xFFFEF3C7);
+  static const Color stitchCriticalSoft = Color(0xFFFEE2E2);
+
   // Light mode
   static const Color lightPrimary = Color(0xFF0F172A); // Dark Navy
-  static const Color lightSecondary = Color(0xFF3B82F6); // Electric Blue
-  static const Color lightSuccess = Color(0xFF10B981); // Green
-  static const Color lightWarning = Color(0xFFF59E0B); // Orange
-  static const Color lightCritical = Color(0xFFEF4444); // Red
-  static const Color lightBackground = Color(0xFFF3F4F6); // Light gray
+  static const Color lightSecondary = Color(0xFF0052FF); // Stitch Cobalt Blue
+  static const Color lightSuccess = Color(0xFF16A34A); // Emerald Green
+  static const Color lightWarning = Color(0xFFD97706); // Warm Amber
+  static const Color lightCritical = Color(0xFFDC2626); // Crimson Red
+  static const Color lightBackground = Color(0xFFF8FAFC); // Crisp Off-White
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightOnPrimary = Color(0xFFFFFFFF);
-  static const Color lightOnSurface = Color(0xFF111827);
-  static const Color lightOnBackground = Color(0xFF111827);
+  static const Color lightOnSurface = Color(0xFF0F172A);
+  static const Color lightOnBackground = Color(0xFF0F172A);
 
   // Dark mode
   static const Color darkPrimary = Color(0xFF0F172A); // Dark Navy
@@ -43,27 +57,44 @@ ThemeData lightTheme() {
       onPrimaryContainer: AppColors.lightOnSurface,
       secondary: AppColors.lightSecondary,
       onSecondary: AppColors.lightOnPrimary,
-      secondaryContainer: AppColors.lightSurface,
+      secondaryContainer: AppColors.stitchBlueSoft,
       onSecondaryContainer: AppColors.lightOnSurface,
-      tertiary: AppColors.lightSecondary,
-      onTertiary: AppColors.lightOnPrimary,
+      tertiary: AppColors.stitchBronze,
+      onTertiary: Colors.white,
+      tertiaryContainer: AppColors.stitchBronzeSoft,
+      onTertiaryContainer: AppColors.stitchBronze,
       error: AppColors.lightCritical,
       onError: AppColors.lightOnPrimary,
       surface: AppColors.lightSurface,
       onSurface: AppColors.lightOnSurface,
-      surfaceContainerHighest: Color(0xFFE5E7EB),
-      outline: Color(0xFFE5E7EB),
+      surfaceContainerHighest: Color(0xFFF1F5F9),
+      outline: AppColors.stitchBorder,
+      onSurfaceVariant: AppColors.stitchMutedText,
       inverseSurface: AppColors.lightPrimary,
       onInverseSurface: AppColors.lightOnPrimary,
       inversePrimary: AppColors.lightSecondary,
     ),
     scaffoldBackgroundColor: AppColors.lightBackground,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: AppColors.lightBackground,
+      foregroundColor: AppColors.lightOnSurface,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      titleTextStyle: TextStyle(
+        color: AppColors.lightOnSurface,
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.2,
+      ),
+    ),
     cardTheme: const CardThemeData(
       color: AppColors.lightSurface,
       elevation: 0,
       shadowColor: Colors.black12,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16)),
+        borderRadius: BorderRadius.all(Radius.circular(18)),
+        side: BorderSide(color: AppColors.stitchBorder),
       ),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(

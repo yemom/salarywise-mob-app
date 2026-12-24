@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme/app_theme.dart';
 import '../auth/session_controller.dart';
 
 /// Splash screen: loads persisted session state and lets the router redirect.
@@ -30,14 +31,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 88,
-              height: 88,
+              width: 84,
+              height: 84,
               decoration: BoxDecoration(
-                color: theme.colorScheme.secondary,
-                borderRadius: BorderRadius.circular(24),
+                color: AppColors.stitchNavy,
+                borderRadius: BorderRadius.circular(22),
               ),
-              child: const Icon(Icons.account_balance_wallet,
-                  size: 48, color: Colors.white),
+              child: const Icon(Icons.account_balance_wallet_rounded,
+                  size: 42, color: Colors.white),
             ),
             const SizedBox(height: 24),
             Text('SalaryWise AI', style: theme.textTheme.headlineLarge),

@@ -3,6 +3,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme/app_theme.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/providers/financial_providers.dart';
 import '../../../core/utils/formatters.dart';
@@ -11,14 +12,14 @@ import '../../../shared/widgets/section_header.dart';
 import '../../expenses/providers/expense_providers.dart';
 
 const _chartColors = [
-  Color(0xFF3B82F6),
-  Color(0xFF10B981),
-  Color(0xFFF59E0B),
-  Color(0xFFEF4444),
-  Color(0xFF8B5CF6),
+  AppColors.stitchBlue,
+  AppColors.stitchNavy,
+  AppColors.lightSuccess,
+  AppColors.lightWarning,
+  AppColors.stitchBronze,
+  AppColors.lightCritical,
   Color(0xFF06B6D4),
-  Color(0xFFEC4899),
-  Color(0xFF84CC16),
+  Color(0xFF8B5CF6),
 ];
 
 /// Spending analytics with pie and trend charts.

@@ -1,7 +1,8 @@
 
 import 'package:flutter/material.dart';
+import '../../app/theme/app_theme.dart';
 
-/// Standard rounded card used across the app.
+/// Standard rounded card used across the app (Stitch 18px radius + 1px border).
 class AppCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -21,20 +22,34 @@ class AppCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final card = Container(
+    final isLight = theme.brightness == Brightness.light;
+    final bgColor = color ?? theme.cardTheme.color ?? theme.colorScheme.surface;
+    final borderRadius = BorderRadius.circular(18);
+    final resolvedBorder = border ??
+        Border.all(
+          color: isLight ? AppColors.stitchBorder : const Color(0xFF1E293B),
+        );
+
+    final content = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: color ?? theme.cardTheme.color ?? theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: border,
+        borderRadius: borderRadius,
+        border: resolvedBorder,
       ),
       child: child,
     );
-    if (onTap == null) return card;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: card,
+
+    return Material(
+      color: bgColor,
+      borderRadius: borderRadius,
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null
+          ? content
+          : InkWell(
+              onTap: onTap,
+              borderRadius: borderRadius,
+              child: content,
+            ),
     );
   }
 }

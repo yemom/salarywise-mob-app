@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -47,7 +48,7 @@ public class IncomeController {
             @CurrentUser User currentUser, @PathVariable Long id) {
         Income income = incomeService.getById(id);
         if (!income.getUser().getId().equals(currentUser.getId())) {
-            throw new IllegalArgumentException("Access denied");
+            throw new AccessDeniedException("Access denied");
         }
         return ResponseEntity.ok(ApiResponse.ok(IncomeService.IncomeResponse.fromEntity(income)));
     }
@@ -58,7 +59,7 @@ public class IncomeController {
             @Valid @RequestBody IncomeService.IncomeRequest request) {
         Income income = incomeService.getById(id);
         if (!income.getUser().getId().equals(currentUser.getId())) {
-            throw new IllegalArgumentException("Access denied");
+            throw new AccessDeniedException("Access denied");
         }
         Income updated = incomeService.update(id, request);
         return ResponseEntity.ok(ApiResponse.ok("Income updated", IncomeService.IncomeResponse.fromEntity(updated)));
@@ -69,7 +70,7 @@ public class IncomeController {
             @CurrentUser User currentUser, @PathVariable Long id) {
         Income income = incomeService.getById(id);
         if (!income.getUser().getId().equals(currentUser.getId())) {
-            throw new IllegalArgumentException("Access denied");
+            throw new AccessDeniedException("Access denied");
         }
         incomeService.delete(id);
         return ResponseEntity.ok(ApiResponse.ok("Income deleted", null));

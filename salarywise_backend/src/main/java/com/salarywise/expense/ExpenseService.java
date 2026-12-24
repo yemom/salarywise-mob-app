@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,6 +42,9 @@ public class ExpenseService {
         if (request.categoryId() != null) {
             category = categoryRepository.findById(request.categoryId())
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + request.categoryId()));
+            if (category.getUser() != null && !category.getUser().getId().equals(userId)) {
+                throw new AccessDeniedException("Category does not belong to user");
+            }
         }
 
         Expense expense = new Expense();
@@ -97,8 +101,12 @@ public class ExpenseService {
         expense.setRecurring(request.recurring());
         expense.setExpenseType(request.expenseType());
         if (request.categoryId() != null) {
-            expense.setCategory(categoryRepository.findById(request.categoryId())
-                .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + request.categoryId())));
+            ExpenseCategory category = categoryRepository.findById(request.categoryId())
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + request.categoryId()));
+            if (category.getUser() != null && !category.getUser().getId().equals(expense.getUser().getId())) {
+                throw new AccessDeniedException("Category does not belong to user");
+            }
+            expense.setCategory(category);
         } else {
             expense.setCategory(null);
         }

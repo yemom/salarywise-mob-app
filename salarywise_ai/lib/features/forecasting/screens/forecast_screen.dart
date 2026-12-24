@@ -2,12 +2,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme/app_theme.dart';
+import '../../../app/widgets/common_widgets.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/providers/financial_providers.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../shared/widgets/app_card.dart';
-import '../../../shared/widgets/empty_state.dart';
-import '../../../shared/widgets/section_header.dart';
 
 /// Salary forecasting with confidence levels.
 class ForecastScreen extends ConsumerWidget {
@@ -37,20 +36,37 @@ class ForecastScreen extends ConsumerWidget {
               );
             }
             return ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(18),
               children: [
-                AppCard(
+                StitchHeroCard(
+                  isCritical: forecast.projectedEndBalanceMinor < 0,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Projected end balance', style: theme.textTheme.bodyMedium),
-                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Text(
+                            'Projected end-of-cycle',
+                            style: TextStyle(color: Colors.white70, fontSize: 13),
+                          ),
+                          const Spacer(),
+                          AppBadge(
+                            label: '${(forecast.confidence * 100).round()}% conf',
+                            color: forecast.projectedEndBalanceMinor < 0
+                                ? const Color(0xFFFCA5A5)
+                                : const Color(0xFF4ADE80),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
                       Text(
-                        Formatters.money(forecast.projectedEndBalanceMinor, currency),
-                        style: theme.textTheme.displayMedium?.copyWith(
-                          color: forecast.projectedEndBalanceMinor < 0
-                              ? theme.colorScheme.error
-                              : null,
+                        Formatters.money(
+                            forecast.projectedEndBalanceMinor, currency),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 30,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -58,20 +74,21 @@ class ForecastScreen extends ConsumerWidget {
                         children: [
                           Icon(
                             forecast.projectedEndBalanceMinor < 0
-                                ? Icons.warning_amber
-                                : Icons.check_circle_outline,
+                                ? Icons.warning_amber_rounded
+                                : Icons.check_circle_outline_rounded,
                             size: 16,
                             color: forecast.projectedEndBalanceMinor < 0
-                                ? theme.colorScheme.error
-                                : const Color(0xFF10B981),
+                                ? const Color(0xFFFCA5A5)
+                                : const Color(0xFF4ADE80),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               forecast.projectedEndBalanceMinor < 0
-                                  ? 'You may run short before your next salary.'
-                                  : 'You are expected to stay positive until your next salary.',
-                              style: theme.textTheme.bodyMedium,
+                                  ? 'Projected shortfall before next salary.'
+                                  : '${forecast.remainingDaysUntilSalary} days remaining • On track for positive balance.',
+                              style: const TextStyle(
+                                  color: Colors.white70, fontSize: 12),
                             ),
                           ),
                         ],
@@ -84,46 +101,40 @@ class ForecastScreen extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: _MetricCard(
-                        label: 'Avg / day',
+                        label: 'Daily avg',
                         value: Formatters.money(forecast.averageDailySpendingMinor, currency),
                         icon: Icons.today,
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: _MetricCard(
-                        label: 'Avg / week',
+                        label: 'Weekly avg',
                         value: Formatters.money(forecast.averageWeeklySpendingMinor, currency),
                         icon: Icons.date_range,
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
+                    const SizedBox(width: 10),
                     Expanded(
                       child: _MetricCard(
-                        label: 'Days to salary',
-                        value: '${forecast.remainingDaysUntilSalary}',
+                        label: 'To next salary',
+                        value: '${forecast.remainingDaysUntilSalary}d',
                         icon: Icons.event,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _MetricCard(
-                        label: 'Confidence',
-                        value: '${(forecast.confidence * 100).round()}%',
-                        icon: Icons.verified_outlined,
-                      ),
-                    ),
                   ],
                 ),
+                const SizedBox(height: 14),
+                StitchAiInsightCard(
+                  title: 'Latest 10-Day Audit',
+                  body: analysis.summary,
+                ),
                 const SizedBox(height: 12),
-                AppCard(
+                FinanceCard(
                   child: Row(
                     children: [
-                      Icon(Icons.hourglass_bottom, color: theme.colorScheme.secondary),
+                      const Icon(Icons.hourglass_bottom,
+                          color: AppColors.stitchBlue),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -144,7 +155,7 @@ class ForecastScreen extends ConsumerWidget {
                   ),
                 ),
                 const SectionHeader(title: 'How this is calculated'),
-                AppCard(
+                FinanceCard(
                   child: Text(
                     'Average daily spending is your variable expenses divided by observed days. '
                     'Predicted remaining expenses = average daily spending × ${forecast.remainingDaysUntilSalary} days until salary. '
@@ -172,7 +183,7 @@ class _MetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return AppCard(
+    return FinanceCard(
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

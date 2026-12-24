@@ -27,8 +27,8 @@ public class IncomeService {
 
     @Transactional
     public Income create(Long userId, IncomeRequest request, String idempotencyKey) {
-        // Idempotency: reject duplicate retries for the same key
-        if (idempotencyKey != null && incomeRepository.findByIdempotencyKey(idempotencyKey).isPresent()) {
+        // Idempotency: reject duplicate retries for the same key scoped to user
+        if (idempotencyKey != null && incomeRepository.findByUserIdAndIdempotencyKey(userId, idempotencyKey).isPresent()) {
             throw new ApiException("Duplicate request detected", ErrorCode.IDEMPOTENCY_CONFLICT, 409);
         }
 
@@ -96,13 +96,17 @@ public class IncomeService {
         income.setIncomeType(request.incomeType());
         income.setStatus(request.status());
         income.setDescription(request.description());
-        return incomeRepository.save(income);
+        Income saved = incomeRepository.save(income);
+        eventPublisher.publishEvent(new FinancialEvents.IncomeUpdatedEvent(saved.getUser().getId(), saved.getId()));
+        return saved;
     }
 
     @Transactional
     public void delete(Long id) {
         Income income = getById(id);
+        Long userId = income.getUser().getId();
         incomeRepository.delete(income);
+        eventPublisher.publishEvent(new FinancialEvents.IncomeDeletedEvent(userId, id));
     }
 
     public record IncomeRequest(

@@ -98,7 +98,7 @@ class AuthAndIsolationIntegrationTest {
         // User B cannot read it
         mockMvc.perform(get("/income/" + incomeId)
                 .header("Authorization", "Bearer " + tokenB))
-            .andExpect(status().isBadRequest());
+            .andExpect(status().isForbidden());
 
         // User B sees an empty list, not user A's records
         mockMvc.perform(get("/income")

@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,6 +44,9 @@ public class BudgetService {
         if (categoryId != null) {
             category = categoryRepository.findById(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found: " + categoryId));
+            if (category.getUser() != null && !category.getUser().getId().equals(userId)) {
+                throw new AccessDeniedException("Category does not belong to user");
+            }
         }
         Budget budget = new Budget();
         budget.setUser(user);

@@ -2,11 +2,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme/app_theme.dart';
+import '../../../app/widgets/common_widgets.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/providers/financial_providers.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../shared/widgets/app_card.dart';
-import '../../../shared/widgets/empty_state.dart';
 
 /// In-app notification center backed by the local database.
 class NotificationCenterScreen extends ConsumerWidget {
@@ -20,7 +20,7 @@ class NotificationCenterScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notifications'),
+        title: const Text('Smart Alerts'),
         actions: [
           if (unread > 0)
             TextButton(
@@ -30,7 +30,7 @@ class NotificationCenterScreen extends ConsumerWidget {
                   await db.markNotificationRead(notification.id);
                 }
               },
-              child: const Text('Mark all read'),
+              child: const Text('Mark read'),
             ),
         ],
       ),
@@ -38,21 +38,23 @@ class NotificationCenterScreen extends ConsumerWidget {
         child: notifications.isEmpty
             ? const EmptyState(
                 icon: Icons.notifications_none,
-                title: 'No notifications',
+                title: 'No alerts yet',
                 subtitle:
-                    'Financial alerts, 10-day analysis reports and savings updates appear here.',
+                    'Critical 10% balance alerts, 10-day analysis reports and savings updates appear here.',
               )
             : ListView.separated(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(18),
                 itemCount: notifications.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
                   final notification = notifications[index];
+                  final accent = _accentFor(notification.notificationType);
                   final icon = _iconFor(notification.notificationType);
-                  return AppCard(
-                    color: notification.isRead
+                  return FinanceCard(
+                    padding: EdgeInsets.zero,
+                    borderColor: notification.isRead
                         ? null
-                        : theme.colorScheme.secondary.withValues(alpha: 0.06),
+                        : accent.withValues(alpha: 0.45),
                     onTap: () async {
                       if (!notification.isRead) {
                         await ref
@@ -60,49 +62,86 @@ class NotificationCenterScreen extends ConsumerWidget {
                             .markNotificationRead(notification.id);
                       }
                     },
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(icon, color: theme.colorScheme.secondary),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Container(
+                            width: 4,
+                            decoration: BoxDecoration(
+                              color: accent,
+                              borderRadius: const BorderRadius.only(
+                                topLeft: Radius.circular(18),
+                                bottomLeft: Radius.circular(18),
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Expanded(
-                                    child: Text(notification.title,
-                                        style: theme.textTheme.titleMedium
-                                            ?.copyWith(fontSize: 14)),
-                                  ),
-                                  if (!notification.isRead)
-                                    Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        color: theme.colorScheme.secondary,
-                                        shape: BoxShape.circle,
-                                      ),
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: accent.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(10),
                                     ),
+                                    child: Icon(icon, color: accent, size: 18),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                notification.title,
+                                                style: theme.textTheme.titleSmall
+                                                    ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w700),
+                                              ),
+                                            ),
+                                            if (!notification.isRead)
+                                              Container(
+                                                width: 8,
+                                                height: 8,
+                                                decoration: BoxDecoration(
+                                                  color: accent,
+                                                  shape: BoxShape.circle,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          notification.message,
+                                          style: theme.textTheme.bodyMedium
+                                              ?.copyWith(height: 1.35),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          Formatters.relativeDate(
+                                              notification.createdAt),
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                            color: theme
+                                                .colorScheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ],
                               ),
-                              const SizedBox(height: 4),
-                              Text(notification.message,
-                                  style: theme.textTheme.bodyMedium),
-                              const SizedBox(height: 4),
-                              Text(
-                                Formatters.relativeDate(notification.createdAt),
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontSize: 11,
-                                  color: theme.colorScheme.onSurface
-                                      .withValues(alpha: 0.5),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   );
                 },
@@ -111,7 +150,26 @@ class NotificationCenterScreen extends ConsumerWidget {
     );
   }
 
+  Color _accentFor(String type) {
+    if (type.startsWith('LOW_BALANCE_10_PERCENT') ||
+        type == 'CRITICAL_LOW_BALANCE_10') {
+      return AppColors.lightCritical;
+    }
+    return switch (type) {
+      'SPENDING_THRESHOLD' ||
+      'SALARY_DEPLETION' ||
+      'SPENDING_ANOMALY' =>
+        AppColors.lightWarning,
+      'SAVINGS_PROGRESS' || 'POSITIVE_FEEDBACK' => AppColors.lightSuccess,
+      _ => AppColors.stitchBlue,
+    };
+  }
+
   IconData _iconFor(String type) {
+    if (type.startsWith('LOW_BALANCE_10_PERCENT') ||
+        type == 'CRITICAL_LOW_BALANCE_10') {
+      return Icons.warning_rounded;
+    }
     return switch (type) {
       'SPENDING_THRESHOLD' => Icons.speed,
       'SALARY_DEPLETION' => Icons.hourglass_bottom,
