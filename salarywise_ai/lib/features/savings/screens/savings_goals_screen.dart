@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme/app_theme.dart';
+import '../../../app/widgets/common_widgets.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../shared/widgets/app_card.dart';
-import '../../../shared/widgets/empty_state.dart';
 import '../providers/savings_providers.dart';
 
 /// Savings goals management.
@@ -43,7 +43,7 @@ class SavingsGoalsScreen extends ConsumerWidget {
                   final progress = goal.targetAmount <= 0
                       ? 0.0
                       : (goal.currentAmount / goal.targetAmount).clamp(0.0, 1.0);
-                  return AppCard(
+                  return FinanceCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -54,8 +54,8 @@ class SavingsGoalsScreen extends ConsumerWidget {
                                   ? Icons.check_circle
                                   : Icons.flag,
                               color: (goal.status == 'completed')
-                                  ? const Color(0xFF10B981)
-                                  : theme.colorScheme.secondary,
+                                  ? AppColors.lightSuccess
+                                  : AppColors.stitchBlue,
                             ),
                             const SizedBox(width: 8),
                             Expanded(

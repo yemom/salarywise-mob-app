@@ -15,6 +15,7 @@ import '../../features/dashboard/screens/dashboard_screen.dart';
 import '../../features/expenses/screens/add_expense_screen.dart';
 import '../../features/expenses/screens/expense_list_screen.dart';
 import '../../features/forecasting/screens/forecast_screen.dart';
+import '../../features/health/screens/financial_health_screen.dart';
 import '../../features/income/screens/add_income_screen.dart';
 import '../../features/income/screens/income_list_screen.dart';
 import '../../features/notifications/screens/notification_center_screen.dart';
@@ -59,6 +60,7 @@ abstract class AppRoute {
   static const String transactionHistory = '/transaction-history';
   static const String analytics = '/analytics';
   static const String forecast = '/forecast';
+  static const String financialHealth = '/financial-health';
   static const String budgets = '/budgets';
   static const String addBudget = '/budgets/add';
   static const String savingsGoals = '/savings-goals';
@@ -190,6 +192,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: AppRoute.forecast,
           builder: (context, state) => const ForecastScreen()),
+      GoRoute(
+          path: AppRoute.financialHealth,
+          builder: (context, state) => const FinancialHealthScreen()),
       GoRoute(
           path: AppRoute.budgets,
           builder: (context, state) => const BudgetsScreen()),

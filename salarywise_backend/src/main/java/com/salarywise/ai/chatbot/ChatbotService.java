@@ -87,10 +87,34 @@ public class ChatbotService {
                 + " that is about " + fmt(target) + " " + currency
                 + ". You have saved " + fmt(savings) + " so far this month.";
         } else if (matches(q, "can i afford", "afford")) {
-            answer = "Based on your available balance of " + fmt(balance) + " " + currency
-                + ", you can afford a purchase only if it leaves enough for essentials. "
-                + "Your average daily spending is " + fmt(averageDaily(userId, monthStart, now)) + " "
-                + currency + ".";
+            var matcher = java.util.regex.Pattern.compile("(\\d+(?:[.,]\\d+)?)").matcher(q);
+            if (!matcher.find()) {
+                answer = "With " + fmt(balance) + " " + currency + " available and "
+                    + fmt(averageDaily(userId, monthStart, now)) + " " + currency
+                    + "/day average spending, include an amount (e.g. 'Can I afford ETB 3000?') for an exact verdict.";
+            } else if (income.compareTo(BigDecimal.ZERO) <= 0 && balance.compareTo(BigDecimal.ZERO) <= 0) {
+                answer = "Insufficient data to determine affordability: no confirmed income or balance is recorded yet.";
+            } else {
+                BigDecimal item = new BigDecimal(matcher.group(1).replace(",", ""));
+                BigDecimal post = balance.subtract(item);
+                long daysLeft = Math.max(0, ChronoUnit.DAYS.between(today, monthEnd.atOffset(ZoneOffset.UTC).toLocalDate()));
+                BigDecimal avgDaily = averageDaily(userId, monthStart, now);
+                BigDecimal projectedAfter = post.subtract(avgDaily.multiply(BigDecimal.valueOf(daysLeft)));
+                if (post.compareTo(BigDecimal.ZERO) < 0 || projectedAfter.compareTo(BigDecimal.ZERO) < 0) {
+                    answer = "Not recommended under the current financial conditions: spending "
+                        + fmt(item) + " " + currency + " leaves " + fmt(post) + " " + currency
+                        + " now and a projected " + fmt(projectedAfter) + " " + currency + " before payday.";
+                } else if (income.compareTo(BigDecimal.ZERO) > 0
+                        && post.multiply(BigDecimal.TEN).compareTo(income) <= 0) {
+                    answer = "Affordable only if other spending is reduced: spending "
+                        + fmt(item) + " " + currency + " drops your remaining balance to "
+                        + fmt(post) + " " + currency + " (at or below the 10% safety threshold).";
+                } else {
+                    answer = "Affordable within the current plan: after spending "
+                        + fmt(item) + " " + currency + ", you will have " + fmt(post) + " " + currency
+                        + " available and an estimated " + fmt(projectedAfter) + " " + currency + " at payday.";
+                }
+            }
         } else if (matches(q, "run out", "depletion", "last", "when will my salary")) {
             answer = depletionAnswer(userId, balance, monthStart, now, today, currency);
         } else if (matches(q, "why did my expenses increase", "why expenses", "compare my spending",

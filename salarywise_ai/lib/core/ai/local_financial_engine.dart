@@ -22,8 +22,29 @@ class LocalFinancialEngine {
     final snapshot = buildSnapshot(context);
     final forecast = forecastSalary(context, snapshot);
     final anomalies = detectAnomalies(context);
-    final recommendations = recommend(context, snapshot, forecast);
+    final categoryInsights = analyzeCategories(context, snapshot);
+    final essentialMinor = categoryInsights
+        .where((c) => c.classification == ExpenseClassification.essential)
+        .fold<int>(0, (s, c) => s + c.totalMinor);
+    final discretionaryMinor = categoryInsights
+        .where((c) => c.classification == ExpenseClassification.discretionary)
+        .fold<int>(0, (s, c) => s + c.totalMinor);
+    final savingsRate = snapshot.totalIncomeMinor > 0
+        ? ((snapshot.totalSavingsMinor / snapshot.totalIncomeMinor) * 100.0)
+            .clamp(0.0, 100.0)
+        : 0.0;
+    final risks = detectRisks(
+      context,
+      snapshot,
+      forecast,
+      anomalies,
+      categoryInsights,
+      essentialMinor,
+      discretionaryMinor,
+    );
+    final riskScore = computeRiskScore(risks);
     final risk = assessRisk(context, snapshot, forecast);
+    final recommendations = recommend(context, snapshot, forecast);
     final summary = buildSummary(context, snapshot, forecast, risk);
     return FinancialAnalysisResult(
       snapshot: snapshot,
@@ -32,6 +53,12 @@ class LocalFinancialEngine {
       recommendations: recommendations,
       riskLevel: risk,
       summary: summary,
+      riskScore: riskScore,
+      risks: risks,
+      categoryInsights: categoryInsights,
+      essentialExpensesMinor: essentialMinor,
+      discretionaryExpensesMinor: discretionaryMinor,
+      savingsRatePercent: savingsRate,
     );
   }
 
@@ -438,9 +465,44 @@ class LocalFinancialEngine {
           '${_money(snapshot.totalSavingsMinor, currency)}.';
     }
     if (matches(['can i afford', 'afford'])) {
-      return 'With ${_money(snapshot.availableBalanceMinor, currency)} available and about '
-          '${_money(forecast.averageDailySpendingMinor, currency)}/day average spending, '
-          'only buy if it leaves enough for essentials until your next salary.';
+      final parsed = RegExp(r'(\d+(?:[.,]\d+)?)').firstMatch(q);
+      if (parsed == null) {
+        return 'With ${_money(snapshot.availableBalanceMinor, currency)} available and about '
+            '${_money(forecast.averageDailySpendingMinor, currency)}/day average spending, '
+            'include an amount (e.g. "Can I afford ETB 3000?") for an exact verdict.';
+      }
+      final rawAmount = double.tryParse(parsed.group(1)!.replaceAll(',', '')) ?? 0;
+      final itemMinor = (rawAmount * 100).round();
+      if (snapshot.totalIncomeMinor <= 0 && snapshot.availableBalanceMinor <= 0) {
+        return 'Insufficient data to determine affordability: no confirmed income or balance is recorded yet.';
+      }
+      final postPurchase = snapshot.availableBalanceMinor - itemMinor;
+      final projectedAfter = forecast.hasEnoughData
+          ? forecast.projectedEndBalanceMinor - itemMinor
+          : postPurchase;
+      if (postPurchase < 0 || projectedAfter < 0) {
+        return 'Not recommended under the current financial conditions: spending '
+            '${_money(itemMinor, currency)} leaves ${_money(postPurchase, currency)} now '
+            'and a projected ${_money(projectedAfter, currency)} before payday '
+            '(${forecast.remainingDaysUntilSalary} days left).';
+      }
+      if (snapshot.totalIncomeMinor > 0 && postPurchase * 10 <= snapshot.totalIncomeMinor) {
+        return 'Affordable only if other spending is reduced: spending '
+            '${_money(itemMinor, currency)} would drop your available balance to '
+            '${_money(postPurchase, currency)} (at or below the 10% safety threshold).';
+      }
+      return 'Affordable within the current plan: after spending '
+          '${_money(itemMinor, currency)}, you will have '
+          '${_money(postPurchase, currency)} available and an estimated '
+          '${_money(projectedAfter, currency)} at payday (${forecast.remainingDaysUntilSalary} days left).';
+    }
+    if (matches(['why is my financial risk', 'risk score', 'financial health', 'risk'])) {
+      if (analysis.risks.isEmpty) {
+        return 'Your financial risk score is ${analysis.riskScore}/100 (${analysis.riskLevel.label}). No major risks detected.';
+      }
+      final top = analysis.risks.first;
+      return 'Your financial risk score is ${analysis.riskScore}/100 (${analysis.riskLevel.label}). '
+          'Primary factor: ${top.riskName} — ${top.evidence} ${top.recommendedAction}';
     }
     if (matches(['run out', 'depletion', 'last', 'when will my salary', 'shortage'])) {
       if (snapshot.availableBalanceMinor <= 0) {
@@ -475,6 +537,224 @@ class LocalFinancialEngine {
     return 'I can answer questions about your balance, spending, biggest expense, '
         'savings, affordability and when your salary may run out - based only on '
         'your recorded data. Try: "How much money do I have?"';
+  }
+
+  // ---------------------------------------------------------------------------
+  // Category Analysis & Financial Risk Engine (0-100 deterministic score)
+  // ---------------------------------------------------------------------------
+  ExpenseClassification classifyCategory(String category) {
+    final c = category.toLowerCase();
+    if (c.contains('rent') ||
+        c.contains('housing') ||
+        c.contains('util') ||
+        c.contains('electric') ||
+        c.contains('water') ||
+        c.contains('health') ||
+        c.contains('medical') ||
+        c.contains('education') ||
+        c.contains('debt')) {
+      return ExpenseClassification.essential;
+    }
+    if (c.contains('food') ||
+        c.contains('grocer') ||
+        c.contains('transport') ||
+        c.contains('internet') ||
+        c.contains('mobile') ||
+        c.contains('family')) {
+      return ExpenseClassification.adjustable;
+    }
+    if (c.contains('entertain') ||
+        c.contains('shop') ||
+        c.contains('cloth') ||
+        c.contains('subscri') ||
+        c.contains('personal')) {
+      return ExpenseClassification.discretionary;
+    }
+    return ExpenseClassification.uncertain;
+  }
+
+  List<CategoryInsight> analyzeCategories(
+      FinancialContext context, FinancialSnapshot snapshot) {
+    final cycleStart = activePeriodStart(context);
+    final prevStart = DateTime(cycleStart.year, cycleStart.month - 1, cycleStart.day);
+    final prevEnd = cycleStart.subtract(const Duration(days: 1));
+    final today = _dateOnly(context.now);
+    final daysElapsed = math.max(1, today.difference(cycleStart).inDays + 1);
+    final weeksElapsed = math.max(1.0, daysElapsed / 7.0);
+
+    final currentByCat = <String, int>{};
+    for (final e in _expensesInCycle(context)) {
+      currentByCat[e.category] = (currentByCat[e.category] ?? 0) + e.amountMinor;
+    }
+    final prevByCat = <String, int>{};
+    for (final e in context.expenses) {
+      final d = _dateOnly(e.date);
+      if (!d.isBefore(prevStart) && !d.isAfter(prevEnd)) {
+        prevByCat[e.category] = (prevByCat[e.category] ?? 0) + e.amountMinor;
+      }
+    }
+
+    final insights = <CategoryInsight>[];
+    for (final entry in currentByCat.entries) {
+      final prev = prevByCat[entry.key] ?? 0;
+      final changePct =
+          prev > 0 ? ((entry.value - prev) / prev) * 100.0 : 0.0;
+      final pctOfExpenses = snapshot.totalExpensesMinor > 0
+          ? (entry.value / snapshot.totalExpensesMinor) * 100.0
+          : 0.0;
+      insights.add(CategoryInsight(
+        category: entry.key,
+        totalMinor: entry.value,
+        weeklyAverageMinor: (entry.value / weeksElapsed).round(),
+        dailyAverageMinor: entry.value ~/ daysElapsed,
+        percentOfExpenses: pctOfExpenses,
+        previousCycleMinor: prev,
+        changePercent: changePct,
+        classification: classifyCategory(entry.key),
+      ));
+    }
+    insights.sort((a, b) => b.totalMinor.compareTo(a.totalMinor));
+    return insights;
+  }
+
+  List<FinancialRiskItem> detectRisks(
+    FinancialContext context,
+    FinancialSnapshot snapshot,
+    SalaryForecast forecast,
+    List<SpendingAnomaly> anomalies,
+    List<CategoryInsight> categories,
+    int essentialMinor,
+    int discretionaryMinor,
+  ) {
+    final risks = <FinancialRiskItem>[];
+    final currency = context.currencyCode;
+    final now = context.now;
+
+    if (snapshot.availableBalanceMinor < 0) {
+      risks.add(FinancialRiskItem(
+        riskName: 'Negative spendable balance',
+        level: RiskLevel.critical,
+        scoreContribution: 35,
+        evidence:
+            'Spendable balance is ${_money(snapshot.availableBalanceMinor, currency)}.',
+        affectedMetric: 'Available Balance',
+        consequence: 'Expenses and savings exceed confirmed cycle income.',
+        recommendedAction: 'Halt non-essential spending immediately.',
+        estimatedImpact: 'Prevents further deficit before payday.',
+        confidence: 0.95,
+        detectedAt: now,
+      ));
+    } else if (snapshot.isCritical10Percent) {
+      risks.add(FinancialRiskItem(
+        riskName: 'Low-balance risk (<= 10%)',
+        level: RiskLevel.critical,
+        scoreContribution: 30,
+        evidence:
+            'Only ${_money(snapshot.availableBalanceMinor, currency)} (${snapshot.remainingIncomePercent.toStringAsFixed(1)}%) of confirmed income remains.',
+        affectedMetric: 'Remaining Income %',
+        consequence: 'High likelihood of running out of cash before payday.',
+        recommendedAction: 'Reserve remaining funds strictly for essentials.',
+        estimatedImpact: 'Protects remaining balance until salary arrives.',
+        confidence: 0.95,
+        detectedAt: now,
+      ));
+    }
+
+    if (forecast.hasEnoughData && forecast.projectedEndBalanceMinor < 0) {
+      risks.add(FinancialRiskItem(
+        riskName: 'Salary depletion risk',
+        level: RiskLevel.high,
+        scoreContribution: 25,
+        evidence:
+            'At ${_money(forecast.averageDailySpendingMinor, currency)}/day, projected payday balance is ${_money(forecast.projectedEndBalanceMinor, currency)}.',
+        affectedMetric: 'Projected Payday Balance',
+        consequence: 'Balance may deplete before your next salary date.',
+        recommendedAction:
+            'Cap daily discretionary spending for the next ${forecast.remainingDaysUntilSalary} days.',
+        estimatedImpact:
+            'Reduces shortfall of ${_money(-forecast.projectedEndBalanceMinor, currency)}.',
+        confidence: forecast.confidence,
+        detectedAt: now,
+      ));
+    }
+
+    if (snapshot.budgetUtilizationPercent >= 85) {
+      risks.add(FinancialRiskItem(
+        riskName: 'Budget overrun risk',
+        level: snapshot.budgetUtilizationPercent >= 95
+            ? RiskLevel.critical
+            : RiskLevel.warning,
+        scoreContribution: snapshot.budgetUtilizationPercent >= 95 ? 20 : 12,
+        evidence:
+            '${snapshot.budgetUtilizationPercent.toStringAsFixed(0)}% of cycle budget/income is already spent.',
+        affectedMetric: 'Budget Utilization',
+        consequence: 'Category limits may be exceeded before cycle end.',
+        recommendedAction: 'Freeze adjustable categories until next payday.',
+        estimatedImpact: 'Keeps total spending within cycle limits.',
+        confidence: 0.9,
+        detectedAt: now,
+      ));
+    }
+
+    if (snapshot.totalExpensesMinor > 0 &&
+        discretionaryMinor * 100 > snapshot.totalExpensesMinor * 35) {
+      final share = (discretionaryMinor / snapshot.totalExpensesMinor) * 100.0;
+      risks.add(FinancialRiskItem(
+        riskName: 'Excessive discretionary spending',
+        level: RiskLevel.moderate,
+        scoreContribution: 12,
+        evidence:
+            'Discretionary categories total ${_money(discretionaryMinor, currency)} (${share.toStringAsFixed(0)}% of expenses).',
+        affectedMetric: 'Discretionary Share',
+        consequence: 'Reduces capacity for emergency and goal savings.',
+        recommendedAction: 'Trim entertainment/shopping by 15-20%.',
+        estimatedImpact:
+            'Frees ~${_money(discretionaryMinor * 15 ~/ 100, currency)}/cycle.',
+        confidence: 0.85,
+        detectedAt: now,
+      ));
+    }
+
+    if (snapshot.totalIncomeMinor > 0 &&
+        snapshot.totalSavingsMinor < essentialMinor) {
+      risks.add(FinancialRiskItem(
+        riskName: 'Insufficient emergency savings',
+        level: RiskLevel.moderate,
+        scoreContribution: 10,
+        evidence:
+            'Cycle savings (${_money(snapshot.totalSavingsMinor, currency)}) are below essential expenses (${_money(essentialMinor, currency)}).',
+        affectedMetric: 'Emergency Reserve',
+        consequence: 'Limited buffer against unexpected bills.',
+        recommendedAction: 'Automate a small pay-yourself-first transfer.',
+        estimatedImpact: 'Gradually builds a 1-3 month safety reserve.',
+        confidence: 0.8,
+        detectedAt: now,
+      ));
+    }
+
+    if (anomalies.isNotEmpty) {
+      final top = anomalies.first;
+      risks.add(FinancialRiskItem(
+        riskName: 'Unusual spending spike',
+        level: RiskLevel.warning,
+        scoreContribution: 10,
+        evidence: top.message,
+        affectedMetric: top.category,
+        consequence: 'Spikes accelerate salary depletion.',
+        recommendedAction: 'Review recent ${top.category} transactions.',
+        estimatedImpact: 'Prevents repeated convenience overspending.',
+        confidence: 0.8,
+        detectedAt: now,
+      ));
+    }
+
+    risks.sort((a, b) => b.scoreContribution.compareTo(a.scoreContribution));
+    return risks;
+  }
+
+  int computeRiskScore(List<FinancialRiskItem> risks) {
+    final total = risks.fold<int>(0, (sum, r) => sum + r.scoreContribution);
+    return total.clamp(0, 100);
   }
 
   // ---------------------------------------------------------------------------

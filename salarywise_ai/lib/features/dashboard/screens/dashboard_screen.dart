@@ -183,10 +183,10 @@ class DashboardScreen extends ConsumerWidget {
               // AI Financial Summary Card
               analysisAsync.maybeWhen(
                 data: (analysis) => StitchAiInsightCard(
-                  title: 'AI Financial Summary',
+                  title: 'AI Financial Summary • Risk ${analysis.riskScore}/100',
                   body: analysis.summary,
-                  actionLabel: 'View forecast',
-                  onAction: () => context.push(AppRoute.forecast),
+                  actionLabel: 'Health & Risk',
+                  onAction: () => context.push(AppRoute.financialHealth),
                 ),
                 orElse: () => const SizedBox.shrink(),
               ),

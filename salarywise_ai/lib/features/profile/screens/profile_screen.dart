@@ -170,6 +170,10 @@ class ProfileScreen extends ConsumerWidget {
                       title: 'Salary forecast',
                       onTap: () => context.push(AppRoute.forecast)),
                   _MenuTile(
+                      icon: Icons.health_and_safety_outlined,
+                      title: 'Financial health & risk score',
+                      onTap: () => context.push(AppRoute.financialHealth)),
+                  _MenuTile(
                       icon: Icons.auto_awesome,
                       title: 'AI recommendations',
                       onTap: () => context.push(AppRoute.recommendations)),

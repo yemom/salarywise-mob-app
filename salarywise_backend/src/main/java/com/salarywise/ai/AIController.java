@@ -84,6 +84,32 @@ public class AIController {
         return ResponseEntity.ok(ApiResponse.ok(dto));
     }
 
+    /** Financial health summary (cycle figures, remaining %, critical 10% flag, and risk score). */
+    @GetMapping("/health")
+    public ResponseEntity<ApiResponse<FinancialHealthDto>> financialHealth(@CurrentUser User currentUser) {
+        MonthFigures figures = currentMonthFigures(currentUser);
+        BigDecimal savings = savingsService.totalSavings(currentUser.getId(), figures.start(), Instant.now());
+        BigDecimal remainingPct = figures.income().compareTo(BigDecimal.ZERO) > 0
+            ? figures.balance().divide(figures.income(), 4, RoundingMode.HALF_UP)
+                .multiply(BigDecimal.valueOf(100)).setScale(2, RoundingMode.HALF_UP)
+            : BigDecimal.ZERO;
+        boolean critical10 = figures.income().compareTo(BigDecimal.ZERO) > 0
+            && figures.balance().multiply(BigDecimal.TEN).compareTo(figures.income()) <= 0;
+        int riskScore = 0;
+        if (figures.balance().compareTo(BigDecimal.ZERO) < 0) riskScore += 35;
+        else if (critical10) riskScore += 30;
+        ForecastResult forecast = forecastingService.forecast(
+            currentUser.getId(), figures.balance(), figures.avgDaily(), figures.start(), figures.end());
+        if (forecast.predictedEndBalance().compareTo(BigDecimal.ZERO) < 0) riskScore += 25;
+        if (figures.income().compareTo(BigDecimal.ZERO) > 0 && savings.compareTo(BigDecimal.ZERO) <= 0) riskScore += 10;
+        riskScore = Math.min(100, riskScore);
+        String riskLevel = riskScore >= 60 ? "CRITICAL" : riskScore >= 35 ? "HIGH" : riskScore >= 15 ? "MODERATE" : "LOW";
+        return ResponseEntity.ok(ApiResponse.ok(new FinancialHealthDto(
+            riskScore, riskLevel, figures.income(), figures.expenses(), savings,
+            figures.balance(), remainingPct, critical10, forecast.predictedEndBalance(),
+            daysUntilSalary(currentUser))));
+    }
+
     /** Financial chatbot using only the authenticated user's own data. */
     @PostMapping("/chat")
     public ResponseEntity<ApiResponse<ChatbotService.ChatResponse>> chat(@CurrentUser User currentUser,
@@ -125,6 +151,18 @@ public class AIController {
             LocalDate predictedDepletionDate,
             Long remainingDaysUntilSalary,
             Double confidence) {}
+
+    public record FinancialHealthDto(
+            int riskScore,
+            String riskLevel,
+            BigDecimal confirmedIncome,
+            BigDecimal totalExpenses,
+            BigDecimal netSavings,
+            BigDecimal availableBalance,
+            BigDecimal remainingIncomePercent,
+            boolean criticalLowBalance10Percent,
+            BigDecimal projectedPaydayBalance,
+            Long daysUntilSalary) {}
 
     public record ChatRequest(@NotBlank String question) {}
 }

@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:salarywise_ai/app/theme/app_theme.dart';
 import 'package:salarywise_ai/app/widgets/common_widgets.dart';
+import 'package:salarywise_ai/core/ai/local_financial_engine.dart';
 import 'package:salarywise_ai/core/ai/models.dart';
 import 'package:salarywise_ai/core/providers/core_providers.dart';
 import 'package:salarywise_ai/core/providers/financial_providers.dart';
 import 'package:salarywise_ai/features/ai_assistant/screens/ai_chat_screen.dart';
 import 'package:salarywise_ai/features/dashboard/screens/dashboard_screen.dart';
 import 'package:salarywise_ai/features/forecasting/screens/forecast_screen.dart';
+import 'package:salarywise_ai/features/health/screens/financial_health_screen.dart';
 import 'package:salarywise_ai/features/income/providers/income_providers.dart';
 import 'package:salarywise_ai/features/onboarding/screens/onboarding_screen.dart';
 import 'package:salarywise_ai/features/transactions/providers/transaction_providers.dart';
@@ -118,13 +120,17 @@ void main() {
     expect(find.text('SalaryWise AI'), findsOneWidget);
     expect(find.text('Available balance'), findsOneWidget);
     expect(find.textContaining('Critical: Remaining balance'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Shoa Supermarket'), 250);
     expect(find.text('Shoa Supermarket'), findsOneWidget);
 
     // Switch Spending & Forecast tabs: Categories & Forecast
+    await tester.ensureVisible(find.text('Categories'));
     await tester.tap(find.text('Categories'));
     await tester.pumpAndSettle();
     expect(find.text('Food and groceries'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Forecast'));
     await tester.tap(find.text('Forecast'));
     await tester.pumpAndSettle();
     expect(find.text('Daily avg spending'), findsOneWidget);
@@ -180,5 +186,77 @@ void main() {
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
     expect(find.text('AI that understands your money'), findsOneWidget);
+  });
+
+  testWidgets('FinancialHealthScreen renders risk score and breakdown',
+      (tester) async {
+    final analysis = _sampleAnalysis(critical: true);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currencyCodeProvider.overrideWithValue('ETB'),
+          financialAnalysisProvider.overrideWithValue(AsyncValue.data(analysis)),
+        ],
+        child: MaterialApp(
+          theme: lightTheme(),
+          home: const FinancialHealthScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Financial Health'), findsOneWidget);
+    expect(find.text('Financial Risk Score'), findsOneWidget);
+    expect(find.text('Savings rate'), findsOneWidget);
+  });
+
+  test('LocalFinancialEngine computes deterministic risk score and affordability',
+      () {
+    const engine = LocalFinancialEngine();
+    final now = DateTime.now();
+    final ctx = FinancialContext(
+      userId: 1,
+      currencyCode: 'ETB',
+      salaryMinor: 2500000,
+      salaryPaymentDay: 1,
+      monthlySavingsTargetMinor: 500000,
+      incomes: [
+        IncomeEntry(
+          category: 'salary',
+          incomeType: 'salary',
+          status: 'received',
+          amountMinor: 2500000,
+          date: DateTime(now.year, now.month, 1),
+        ),
+      ],
+      expenses: [
+        ExpenseEntry(
+          category: 'Rent',
+          title: 'Rent',
+          amountMinor: 1000000,
+          date: now,
+        ),
+        ExpenseEntry(
+          category: 'Entertainment',
+          title: 'Movies',
+          amountMinor: 1300000,
+          date: now,
+        ),
+      ],
+      savings: const [],
+      budgets: const [],
+      now: now,
+    );
+    final result = engine.analyze(ctx);
+    expect(result.riskScore, greaterThan(0));
+    expect(result.risks, isNotEmpty);
+    expect(result.essentialExpensesMinor, 1000000);
+    expect(result.discretionaryExpensesMinor, 1300000);
+
+    final affordReply = engine.answerQuestion(
+      'Can I afford ETB 5000?',
+      ctx,
+      result,
+    );
+    expect(affordReply, contains('Not recommended'));
   });
 }

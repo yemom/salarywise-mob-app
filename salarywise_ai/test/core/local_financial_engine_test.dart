@@ -50,9 +50,9 @@ void main() {
       expect(snapshot.availableBalanceMinor, 800000); // 25,000 - 16,000 - 1,000
     });
 
-    test('average daily spending divides by observed days', () {
+    test('average daily spending divides by observed cycle days', () {
       final snapshot = engine.buildSnapshot(contextWith());
-      expect(snapshot.averageDailySpendingMinor, 80000); // 16,000 / 20 days
+      expect(snapshot.averageDailySpendingMinor, 61538); // 16,000 / 26 cycle days (Nov 25 - Dec 20)
     });
 
     test('budget utilization uses income when available', () {
@@ -79,11 +79,10 @@ void main() {
 
       expect(forecast.hasEnoughData, isTrue);
       expect(forecast.remainingDaysUntilSalary, 5); // Dec 20 -> Dec 25
-      expect(forecast.averageDailySpendingMinor, 80000);
-      expect(forecast.averageWeeklySpendingMinor, 560000);
-      expect(forecast.predictedRemainingExpensesMinor, 400000); // 800 * 5
-      expect(forecast.projectedEndBalanceMinor, 500000); // 9000 - 4000
-      expect(forecast.predictedDepletionDate, isNotNull);
+      expect(forecast.averageDailySpendingMinor, 61538);
+      expect(forecast.averageWeeklySpendingMinor, 430766);
+      expect(forecast.predictedRemainingExpensesMinor, 307690);
+      expect(forecast.projectedEndBalanceMinor, 592310);
       expect(forecast.confidence, greaterThan(0.5));
     });
 

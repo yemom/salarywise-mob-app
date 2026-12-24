@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_router.dart';
+import '../../../app/theme/app_theme.dart';
+import '../../../app/widgets/common_widgets.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/amount_text.dart';
-import '../../../shared/widgets/app_card.dart';
-import '../../../shared/widgets/empty_state.dart';
 import '../providers/expense_providers.dart';
 
 /// Expense management: grouped list with monthly total.
@@ -38,26 +38,34 @@ class ExpenseListScreen extends ConsumerWidget {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-              child: AppCard(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+              child: StitchHeroCard(
                 child: Row(
                   children: [
-                    Icon(Icons.north_east, color: theme.colorScheme.error),
-                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('This month', style: theme.textTheme.bodyMedium),
+                          const Text('Cycle expenses',
+                              style: TextStyle(color: Colors.white70, fontSize: 13)),
+                          const SizedBox(height: 4),
                           Text(
                             Formatters.money(monthlyTotal, currency),
-                            style: theme.textTheme.headlineMedium,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 26,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    FilledButton.tonalIcon(
+                    FilledButton.icon(
                       onPressed: () => context.push(AppRoute.addExpense),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.stitchBlue,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      ),
                       icon: const Icon(Icons.add, size: 18),
                       label: const Text('Add'),
                     ),
@@ -82,13 +90,24 @@ class ExpenseListScreen extends ConsumerWidget {
                       separatorBuilder: (_, __) => const SizedBox(height: 8),
                       itemBuilder: (context, index) {
                         final expense = expenses[index];
-                        return AppCard(
+                        return FinanceCard(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 12),
                           onTap: () =>
                               context.push(AppRoute.editExpense, extra: expense),
                           child: Row(
                             children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                decoration: const BoxDecoration(
+                                  color: AppColors.stitchCriticalSoft,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(Icons.north_east_rounded,
+                                    color: AppColors.lightCritical, size: 18),
+                              ),
+                              const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,

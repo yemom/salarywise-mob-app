@@ -2,12 +2,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme/app_theme.dart';
+import '../../../app/widgets/common_widgets.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/providers/financial_providers.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../shared/widgets/app_card.dart';
-import '../../../shared/widgets/empty_state.dart';
-import '../../../shared/widgets/section_header.dart';
 
 /// AI recommendation center: grounded recommendations + anomalies.
 class RecommendationCenterScreen extends ConsumerWidget {
@@ -35,19 +34,53 @@ class RecommendationCenterScreen extends ConsumerWidget {
               );
             }
             return ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(18),
               children: [
+                StitchHeroCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'AI Savings & Expense Intelligence',
+                        style: TextStyle(color: Colors.white70, fontSize: 13),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '${analysis.recommendations.length} personalized insights',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Risk Score: ${analysis.riskScore}/100 (${analysis.riskLevel.label})',
+                        style: const TextStyle(color: Colors.white60, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
                 if (analysis.anomalies.isNotEmpty) ...[
                   const SectionHeader(title: 'Unusual spending'),
                   for (final anomaly in analysis.anomalies)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: AppCard(
+                      child: FinanceCard(
+                        borderColor: AppColors.lightCritical.withValues(alpha: 0.4),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.warning_amber,
-                                color: theme.colorScheme.error),
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: const BoxDecoration(
+                                color: AppColors.stitchCriticalSoft,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.warning_amber_rounded,
+                                  color: AppColors.lightCritical, size: 18),
+                            ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Column(
@@ -70,7 +103,7 @@ class RecommendationCenterScreen extends ConsumerWidget {
                 for (final recommendation in analysis.recommendations)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: AppCard(
+                    child: FinanceCard(
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -87,15 +120,15 @@ class RecommendationCenterScreen extends ConsumerWidget {
                                           style: theme.textTheme.titleMedium),
                                     ),
                                     if (recommendation.amountMinor != 0)
-                                      Text(
-                                        Formatters.money(
+                                      AppBadge(
+                                        label: Formatters.money(
                                             recommendation.amountMinor.abs(),
                                             currency),
-                                        style: theme.textTheme.bodyMedium,
+                                        color: AppColors.stitchBlue,
                                       ),
                                   ],
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 6),
                                 Text(recommendation.message,
                                     style: theme.textTheme.bodyMedium),
                               ],
