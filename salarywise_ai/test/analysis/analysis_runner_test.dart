@@ -13,6 +13,8 @@ void main() {
   late SalaryWiseDatabase db;
   late FakeNotificationPresenter presenter;
   late LocalNotificationEngine notificationEngine;
+  // Fixed "now" keeps the test deterministic (payday 25 => cycle 25th..24th).
+  final now = DateTime(2026, 6, 28);
 
   setUp(() async {
     db = SalaryWiseDatabase.forTesting(NativeDatabase.memory());
@@ -27,7 +29,7 @@ void main() {
       title: 'Salary',
       amount: 2500000,
       category: 'salary',
-      date: DateTime.now().subtract(const Duration(days: 3)),
+      date: DateTime(2026, 6, 26), // inside the 25th->24th cycle
       incomeType: 'salary',
     ));
   });
@@ -36,11 +38,14 @@ void main() {
     await db.close();
   });
 
-  Future<String?> run({bool force = false}) => AnalysisRunnerCore.runIfDue(
+  Future<String?> run({bool force = false, int intervalDays = 10}) =>
+      AnalysisRunnerCore.runIfDue(
         db: db,
         engine: engine,
         notificationEngine: notificationEngine,
         force: force,
+        intervalDays: intervalDays,
+        now: now,
       );
 
   test('first run analyzes and stores the report', () async {
@@ -67,9 +72,9 @@ void main() {
 
   test('custom interval is honored', () async {
     await db.insertFinancialAnalysis(FinancialAnalysisCompanion.insert(
-      analysisDate: Value(DateTime.now().subtract(const Duration(days: 4))),
-      periodStart: DateTime.now().subtract(const Duration(days: 7)),
-      periodEnd: DateTime.now(),
+      analysisDate: Value(now.subtract(const Duration(days: 4))),
+      periodStart: now.subtract(const Duration(days: 7)),
+      periodEnd: now,
       totalIncome: 0,
       totalExpenses: 0,
       availableBalance: 0,
@@ -82,12 +87,7 @@ void main() {
     expect(await run(), isNull);
     // 3-day interval: due
     expect(
-      await AnalysisRunnerCore.runIfDue(
-        db: db,
-        engine: engine,
-        notificationEngine: notificationEngine,
-        intervalDays: 3,
-      ),
+      await run(intervalDays: 3),
       isNotNull,
     );
   });

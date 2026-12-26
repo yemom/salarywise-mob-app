@@ -20,6 +20,22 @@ class FinancialContextAssembler {
     final expenses = await db.getAllExpenses();
     final savings = await db.getAllSavings();
     final budgets = await db.getAllBudgets();
+    final adjustments = await db.getAllTransactionAdjustments();
+
+    final expenseAdjusted = <int, int>{};
+    final incomeAdjusted = <int, int>{};
+    for (final adj in adjustments) {
+      if (adj.status != 'confirmed') continue;
+      if (adj.originalLedgerType == 'expense') {
+        expenseAdjusted[adj.originalLedgerId] =
+            (expenseAdjusted[adj.originalLedgerId] ?? 0) +
+                adj.adjustedAmountMinor;
+      } else if (adj.originalLedgerType == 'income') {
+        incomeAdjusted[adj.originalLedgerId] =
+            (incomeAdjusted[adj.originalLedgerId] ?? 0) +
+                adj.adjustedAmountMinor;
+      }
+    }
 
     final user = users.isEmpty ? null : users.first;
     final settings = settingsRows.isEmpty ? null : settingsRows.first;
@@ -32,22 +48,30 @@ class FinancialContextAssembler {
       salaryPaymentDay: user?.salaryPaymentDate ?? 1,
       monthlySavingsTargetMinor: settings?.monthlySavingsTarget ?? 0,
       expenses: expenses
-          .map((e) => ExpenseEntry(
-                category: categoryNames[e.categoryId] ?? 'Other',
-                title: e.title,
-                amountMinor: e.amount,
-                date: e.date,
-                recurring: e.isRecurring,
-              ))
+          .map((e) {
+            final net = e.amount - (expenseAdjusted[e.id] ?? 0);
+            return ExpenseEntry(
+              category: categoryNames[e.categoryId] ?? 'Other',
+              title: e.title,
+              amountMinor: net < 0 ? 0 : net,
+              date: e.date,
+              recurring: e.isRecurring,
+            );
+          })
+          .where((e) => e.amountMinor > 0)
           .toList(),
       incomes: incomes
-          .map((i) => IncomeEntry(
-                category: i.category,
-                incomeType: i.incomeType,
-                amountMinor: i.amount,
-                date: i.date,
-                status: i.status,
-              ))
+          .map((i) {
+            final net = i.amount - (incomeAdjusted[i.id] ?? 0);
+            return IncomeEntry(
+              category: i.category,
+              incomeType: i.incomeType,
+              amountMinor: net < 0 ? 0 : net,
+              date: i.date,
+              status: i.status,
+            );
+          })
+          .where((i) => i.amountMinor > 0)
           .toList(),
       savings: savings
           .map((s) => SavingEntry(amountMinor: s.amount, date: s.date))

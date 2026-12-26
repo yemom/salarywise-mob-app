@@ -18,6 +18,8 @@ class Income extends Table {
 
   TextColumn get status => text().withDefault(const Constant('received'))();
 
+  TextColumn get dedupKey => text().nullable()();
+
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 
   @override

@@ -1,0 +1,178 @@
+﻿00:00 +0: loading D:/AAiT PROJECTS/salary managment/salarywise_ai/test/analysis/analysis_runner_test.dart
+00:00 +0: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/analysis/analysis_runner_test.dart: first run analyzes and stores the report
+00:00 +1: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/analysis/analysis_runner_test.dart: second run within 10 days is skipped
+00:00 +2: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/analysis/analysis_runner_test.dart: forced run ignores the 10-day window
+00:00 +3: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/analysis/analysis_runner_test.dart: custom interval is honored
+00:00 +4: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser 1) parses ETB 2,100 transfer (redacted fixture)
+00:00 +5: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser 2) parses ETB 4,300 transfer (redacted fixture)
+00:00 +6: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser 3) handles different thousands separators
+00:00 +7: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser 4) handles decimal fee values
+00:00 +8: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser 5) missing VAT is parsed with component preserved as null
+00:00 +9: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser 6) missing EDRRF is parsed with component preserved as null
+00:00 +10: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser 7) missing available balance is tolerated
+00:00 +11: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser 8) missing recipient is flagged for review
+00:00 +12: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser 9) invalid amount is rejected
+00:00 +13: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser 10) unrecognized destination bank is marked but still parsed
+00:00 +14: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser 11) duplicate messages produce same dedup key
+00:00 +15: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser 12) own-account transfer is not auto-classified as expense (category stays unclassified transfer)
+00:00 +16: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser 13) reversed/refund-like message is not parsed as normal Awash debit
+00:00 +17: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser 14) different whitespace and line breaks
+00:00 +18: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser 15) malformed or suspicious messages are rejected
+00:00 +19: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser sender verification is exact allowlist (no contains match)
+00:00 +20: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser receipt URL is not auto-opened and raw SMS is not retained
+00:00 +21: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/awash_bank_parser_test.dart: AwashBankParser financial components are stored separately
+00:01 +22: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/background_tasks_test.dart: 10-day analysis eligibility first run is always due
+00:01 +23: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/background_tasks_test.dart: 10-day analysis eligibility not due before 10 days have elapsed
+00:01 +24: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/background_tasks_test.dart: 10-day analysis eligibility due exactly at the 10-day boundary
+00:01 +25: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/background_tasks_test.dart: 10-day analysis eligibility due again after a long gap
+00:01 +26: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/background_tasks_test.dart: 10-day analysis eligibility supports a custom interval
+00:02 +27: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/formatters_test.dart: Formatters.money formats minor units with symbol and grouping
+00:02 +28: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/formatters_test.dart: Formatters.money handles negative amounts
+00:02 +29: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/formatters_test.dart: Formatters.money formats zero
+00:02 +30: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/formatters_test.dart: Formatters.money can omit the symbol for CSV/PDF exports
+00:02 +31: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/formatters_test.dart: Formatters.parseAmountToMinor parses plain and grouped amounts
+00:02 +32: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/formatters_test.dart: Formatters.parseAmountToMinor rejects invalid input
+00:02 +33: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/formatters_test.dart: Formatters.percent computes safe percentages
+00:02 +34: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/formatters_test.dart: Formatters.relativeDate labels today and yesterday
+00:02 +35: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Snapshot calculations available balance = income - expenses - savings
+00:02 +36: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Snapshot calculations average daily spending divides by observed cycle days
+00:02 +37: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Snapshot calculations budget utilization uses income when available
+00:02 +38: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Snapshot calculations ignores records from other months
+00:02 +39: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Salary forecasting predicts remaining expenses and end balance
+00:02 +40: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Salary forecasting does not produce a misleading forecast without history
+00:02 +41: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Salary forecasting computes days to next salary across month rollover
+00:02 +42: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Salary forecasting handles salary already paid this month
+00:02 +43: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Anomaly detection flags unusual same-day spending after sufficient history
+00:02 +44: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Anomaly detection never alerts from insufficient data (less than 7 days)
+00:02 +45: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Anomaly detection no anomaly when spending is normal
+00:02 +46: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Recommendations produces grounded 50/30/20 guidance from actual income
+00:02 +47: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Recommendations recommends reduction for the dominant category
+00:02 +48: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Recommendations never recommends savings beyond what is available
+00:02 +49: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Risk assessment negative balance is critical
+00:02 +50: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Risk assessment utilization thresholds map to risk levels
+00:02 +51: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Chatbot answers are grounded in real data balance question uses actual totals
+00:02 +52: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Chatbot answers are grounded in real data biggest expense question identifies the real top category
+00:02 +53: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Chatbot answers are grounded in real data depletion question explains the forecast
+00:02 +54: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/local_financial_engine_test.dart: Chatbot answers are grounded in real data insufficient data is reported honestly
+00:03 +55: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/money_test.dart: Money uses integer minor units (no floating point drift)
+00:03 +56: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/money_test.dart: Money adds and subtracts amounts
+00:03 +57: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/money_test.dart: Money handles negative balances
+00:03 +58: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/money_test.dart: Money computes percentages for budgeting
+00:03 +59: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/money_test.dart: Money rejects operations across different currencies
+00:03 +60: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/money_test.dart: Money rounds division to the nearest minor unit
+00:03 +61: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/money_test.dart: Currencies ETB is the suggested initial currency
+00:03 +62: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/money_test.dart: Currencies unknown currency falls back to ETB
+00:03 +63: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/core/money_test.dart: Currencies all currencies use 100 minor units per major unit
+00:03 +64: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/database/database_test.dart: Income records inserts and reads income
+00:04 +65: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/database/database_test.dart: Income records prevents duplicate salary for the same month
+00:04 +66: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/database/database_test.dart: Income records filters income by date range
+00:04 +67: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/database/database_test.dart: Expense records inserts expenses linked to a category
+00:04 +68: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/database/database_test.dart: Savings and goals goal progress can be updated
+00:04 +69: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/database/database_test.dart: Pending sync queue enqueues and counts operations
+00:04 +70: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/database/database_test.dart: Pending sync queue marks operations applied and clears them
+00:04 +71: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/database/database_test.dart: Pending sync queue client ids are unique (idempotency)
+00:04 +72: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/database/database_test.dart: Notification deduplication detects a recent duplicate
+00:04 +73: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/database/database_test.dart: Notification deduplication marking read keeps the notification content
+00:04 +74: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/database/database_test.dart: Settings upserts a single settings row
+00:04 +75: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/database/database_test.dart: Financial analysis stores analyses and finds the latest
+00:04 +76: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/notifications/local_notification_engine_test.dart: warning threshold generates a spending-threshold alert
+00:04 +77: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/notifications/local_notification_engine_test.dart: duplicate evaluation is suppressed by cooldown
+00:04 +78: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/notifications/local_notification_engine_test.dart: critical spending produces a critical alert
+00:04 +79: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/notifications/local_notification_engine_test.dart: no alerts without any financial activity
+00:04 +80: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/notifications/local_notification_engine_test.dart: savings target reached produces a success alert
+00:04 +81: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/notifications/local_notification_engine_test.dart: notifications can be disabled entirely
+00:05 +82: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/notifications/local_notification_engine_test.dart: analysis-complete notification is deduplicated
+00:05 +83: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/notifications/local_notification_engine_test.dart: Critical 10% Remaining Income Alert (Scenarios A-F) Scenario A: triggers at 8.33% remaining on critical channel
+00:05 +84: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/notifications/local_notification_engine_test.dart: Critical 10% Remaining Income Alert (Scenarios A-F) Scenario B: boundary exactly 10.00% triggers alert
+00:05 +85: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/notifications/local_notification_engine_test.dart: Critical 10% Remaining Income Alert (Scenarios A-F) Scenario C: above 10% does not trigger alert
+00:05 +86: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/notifications/local_notification_engine_test.dart: Critical 10% Remaining Income Alert (Scenarios A-F) Scenario D: deduplicated on subsequent expense while <= 10%
+00:05 +87: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/notifications/local_notification_engine_test.dart: Critical 10% Remaining Income Alert (Scenarios A-F) Scenario E: recovery above 10% resets and re-triggers on next drop
+00:05 +88: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/notifications/local_notification_engine_test.dart: Critical 10% Remaining Income Alert (Scenarios A-F) Scenario F: expected-only income does not trigger 10% alert
+00:05 +89: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_db_confirmation_test.dart: atomic confirm inserts ledger once and is idempotent
+00:05 +90: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_db_confirmation_test.dart: duplicate reference/amount/direction does not insert second ledger row
+00:05 +91: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_db_confirmation_test.dart: own-account transfer no-impact confirms without ledger insert
+00:06 +92: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Real SMS fixtures Format A - Telebirr outgoing transfer
+00:06 +93: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Real SMS fixtures Format B - CBE outgoing account transfer
+00:06 +94: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Real SMS fixtures Format C - CBE interbank outgoing (AwashPay notification format)
+00:06 +95: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Real SMS fixtures Format D - Telebirr incoming transfer from CBE
+00:06 +96: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Real SMS fixtures Format E - CBE incoming transfer
+00:06 +97: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: IdentityResolver treats Dear Customer as generic
+00:06 +98: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: IdentityResolver extracts real greeting name
+00:06 +99: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: IdentityResolver matches profile name variations without hardcoding
+00:06 +100: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Negative cases OTP is not a financial transaction
+00:06 +101: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Negative cases unknown sender/message not supported
+00:06 +102: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Negative cases conflicting totals fail validation (CBE)
+00:06 +103: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Negative cases CBE interbank parser ignores non-matching messages
+00:06 +104: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_telebirr_parser_test.dart: TelebirrSmsParser parses verified Telebirr transfer SMS
+00:06 +105: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_telebirr_parser_test.dart: TelebirrSmsParser calculates total deducted as amount + fee + VAT
+00:06 +106: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_telebirr_parser_test.dart: TelebirrSmsParser rejects unrelated SMS
+00:06 +107: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_telebirr_parser_test.dart: TelebirrSmsParser parses different amount and recipient
+00:07 +108: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/database_test.dart: Users table insert and retrieve a user
+00:07 +109: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/database_test.dart: Users table update a user
+00:07 +110: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/database_test.dart: Users table delete a user
+00:07 +111: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/database_test.dart: Income table insert, retrieve and delete income
+00:07 +112: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/database_test.dart: Income table date range query
+00:07 +113: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/database_test.dart: Income table prevents duplicate salary for same period via hasSalaryForPeriod
+00:07 +114: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/database_test.dart: Expenses table insert expense with category relationship
+00:07 +115: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/database_test.dart: Expenses table prevents duplicate recurring expense in same period
+00:07 +116: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/database_test.dart: Savings and goals insert savings linked to a goal
+00:07 +117: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/database_test.dart: Notifications duplicate prevention within time window
+00:07 +118: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/database_test.dart: Notifications mark notification as read
+00:07 +119: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/database_test.dart: Settings upsert settings
+00:07 +120: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/database_test.dart: Financial analysis prevent duplicate analysis for same period
+00:08 +121: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_calculator_test.dart: FinancialCalculator.summarize available balance = income - expenses - savings
+00:08 +122: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_calculator_test.dart: FinancialCalculator.summarize savings transfers are not counted as expenses
+00:08 +123: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_calculator_test.dart: FinancialCalculator.summarize configured salary counts when no salary record exists
+00:08 +124: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_calculator_test.dart: FinancialCalculator.summarize configured salary does not double count a recorded salary
+00:08 +125: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_calculator_test.dart: FinancialCalculator.summarize records outside the period are excluded
+00:08 +126: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_calculator_test.dart: FinancialCalculator.summarize fixed vs variable expense separation
+00:08 +127: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_calculator_test.dart: FinancialCalculator.assessHealth low spending is excellent
+00:08 +128: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_calculator_test.dart: FinancialCalculator.assessHealth overspending is critical
+00:08 +129: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_calculator_test.dart: FinancialCalculator.assessHealth near-limit spending is warning
+00:08 +130: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_calculator_test.dart: FinancialCalculator.assessHealth no income with expenses is warning
+00:09 +131: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_engines_test.dart: AlertService thresholds below 70% - no alert
+00:09 +132: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_engines_test.dart: AlertService thresholds 70% - level 1 spending warning
+00:09 +133: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_engines_test.dart: AlertService thresholds 85% - level 2 high spending
+00:09 +134: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_engines_test.dart: AlertService thresholds 95% - level 3 critical
+00:09 +135: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_engines_test.dart: AlertService thresholds depletion prediction adds level 4
+00:09 +136: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_engines_test.dart: AlertService thresholds savings reminder when target unmet
+00:09 +137: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_engines_test.dart: AlertService thresholds no alerts without income
+00:09 +138: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_engines_test.dart: FinancialIntelligenceEngine summary contains real income and expenses
+00:09 +139: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_engines_test.dart: FinancialIntelligenceEngine top category insight is the largest
+00:09 +140: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_engines_test.dart: FinancialIntelligenceEngine month comparison uses previous month data
+00:09 +141: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_engines_test.dart: FinancialIntelligenceEngine empty records produce a helpful summary without inventing data
+00:09 +142: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_engines_test.dart: SavingsRecommendationEngine never recommends saving money needed for essentials
+00:09 +143: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_engines_test.dart: SavingsRecommendationEngine includes 50/30/20, fixed, daily, weekly and emergency strategies
+00:09 +144: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_engines_test.dart: SavingsRecommendationEngine no recommendations without income
+00:09 +145: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_engines_test.dart: SavingsRecommendationEngine every recommendation carries an explanation
+00:09 +146: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/financial_engines_test.dart: Money display ETB formatting groups thousands
+00:10 +147: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/forecasting_engine_test.dart: ForecastingEngine average daily spending from variable expenses
+00:10 +148: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/forecasting_engine_test.dart: ForecastingEngine predicted remaining expenses = daily * remaining days
+00:10 +149: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/forecasting_engine_test.dart: ForecastingEngine handles zero spending safely
+00:10 +150: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/forecasting_engine_test.dart: ForecastingEngine insufficient history is marked preliminary with low confidence
+00:10 +151: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/forecasting_engine_test.dart: ForecastingEngine rich history gives higher confidence
+00:10 +152: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/forecasting_engine_test.dart: ForecastingEngine future-dated expenses are excluded from averages
+00:10 +153: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/forecasting_engine_test.dart: ForecastingEngine depletion date predicted when spending outpaces balance
+00:10 +154: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/forecasting_engine_test.dart: ForecastingEngine recurring fixed expenses become upcoming obligations
+00:10 +155: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/forecasting_engine_test.dart: ForecastingEngine next salary date - monthly
+00:10 +156: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/forecasting_engine_test.dart: ForecastingEngine next salary date - after payday rolls to next month
+00:11 +157: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/money_test.dart: Money - decimal-safe arithmetic stores minor units exactly
+00:11 +158: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/money_test.dart: Money - decimal-safe arithmetic addition and subtraction are exact (no floating point drift)
+00:11 +159: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/money_test.dart: Money - decimal-safe arithmetic repeated addition stays exact
+00:11 +160: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/money_test.dart: Money - decimal-safe arithmetic percentage of salary
+00:11 +161: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/money_test.dart: Money - decimal-safe arithmetic division rounds to nearest minor unit
+00:11 +162: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/money_test.dart: Money - decimal-safe arithmetic mismatched currencies throw
+00:11 +163: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/money_test.dart: Money - decimal-safe arithmetic equality and comparison
+00:11 +164: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/unit/money_test.dart: Money - decimal-safe arithmetic negative amounts
+00:22 +165: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/widget/stitch_redesign_test.dart: Stitch reusable widgets render in light and dark themes
+00:24 +166: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/widget/stitch_redesign_test.dart: DashboardScreen displays Stitch hero, tabs, and critical alert
+00:24 +167: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/widget/stitch_redesign_test.dart: DashboardScreen displays Stitch hero, tabs, and critical alert
+00:25 +168: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/widget/stitch_redesign_test.dart: DashboardScreen displays Stitch hero, tabs, and critical alert
+00:25 +169: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/widget/stitch_redesign_test.dart: DashboardScreen displays Stitch hero, tabs, and critical alert
+00:26 +170: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/widget/stitch_redesign_test.dart: DashboardScreen displays Stitch hero, tabs, and critical alert
+00:26 +171: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/widget/stitch_redesign_test.dart: AiChatScreen shows offline status and prompt suggestions
+00:26 +172: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/widget/stitch_redesign_test.dart: ForecastScreen renders projected balance and confidence
+00:26 +173: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/widget/stitch_redesign_test.dart: OnboardingScreen renders 3 slides cleanly
+00:27 +174: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/widget/stitch_redesign_test.dart: FinancialHealthScreen renders risk score and breakdown
+00:27 +175: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/widget/stitch_redesign_test.dart: LocalFinancialEngine computes deterministic risk score and affordability
+00:27 +176: All tests passed!

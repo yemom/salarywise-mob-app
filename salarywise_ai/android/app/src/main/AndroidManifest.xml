@@ -6,13 +6,17 @@
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
-    <!-- SMS reception for financial transaction detection (Telebirr, banks).
-         Granted only after explicit user consent on the SMS integration onboarding screen. -->
+    <!-- SMS access for financial transaction detection (Telebirr, banks).
+         READ_SMS is used only after explicit user consent to import existing eligible
+         bank/SMS transaction messages. RECEIVE_SMS is used to detect new incoming messages.
+         These are Android restricted SMS permissions; Play-distributed apps may require
+         eligible default-SMS/companion use and policy declaration. Manual import remains available. -->
     <uses-permission android:name="android.permission.RECEIVE_SMS"/>
+    <uses-permission android:name="android.permission.READ_SMS"/>
     <application
         android:label="SalaryWise AI"
         android:name="${applicationName}"
-        android:usesCleartextTraffic="true"
+        android:usesCleartextTraffic="false"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"

@@ -61,15 +61,15 @@ class CbeSmsParser implements FinancialSmsParser {
   }
 
   @override
-  ParsedSmsTransaction? parse(String sender, String message) {
+  ParsedSmsTransaction? parse(String sender, String message, {DateTime? receivedAt}) {
     final debit = _debitPattern.firstMatch(message);
-    if (debit != null) return _parseDebit(sender, message, debit);
+    if (debit != null) return _parseDebit(sender, message, debit, receivedAt: receivedAt);
     final credit = _creditPattern.firstMatch(message);
-    if (credit != null) return _parseCredit(sender, message, credit);
+    if (credit != null) return _parseCredit(sender, message, credit, receivedAt: receivedAt);
     return null;
   }
 
-  ParsedSmsTransaction? _parseDebit(String sender, String message, RegExpMatch m) {
+  ParsedSmsTransaction? _parseDebit(String sender, String message, RegExpMatch m, {DateTime? receivedAt}) {
     final amountMinor = AmountParser.parseMinor(m.group(1)!);
     if (amountMinor == null) return null;
     final sourceAccount = m.group(2)!.trim();
@@ -107,7 +107,7 @@ class CbeSmsParser implements FinancialSmsParser {
       currency: currency,
       direction: SmsTransactionDirection.debit,
       type: SmsTransactionType.moneyTransfer,
-      transactionDate: DateTime.now(), // no explicit date in this format
+      transactionDate: receivedAt ?? DateTime.now(), // no explicit date in this format; use SMS received timestamp
       accountOwner: owner ?? greetingName,
       sourceAccount: sourceAccount,
       destinationAccount: destinationAccount,
@@ -128,7 +128,7 @@ class CbeSmsParser implements FinancialSmsParser {
     );
   }
 
-  ParsedSmsTransaction? _parseCredit(String sender, String message, RegExpMatch m) {
+  ParsedSmsTransaction? _parseCredit(String sender, String message, RegExpMatch m, {DateTime? receivedAt}) {
     final amountMinor = AmountParser.parseMinor(m.group(1)!);
     if (amountMinor == null) return null;
     final sourceAccount = m.group(2)!.trim();
@@ -153,7 +153,7 @@ class CbeSmsParser implements FinancialSmsParser {
       currency: currency,
       direction: SmsTransactionDirection.credit,
       type: SmsTransactionType.moneyTransfer,
-      transactionDate: DateTime.now(),
+      transactionDate: receivedAt ?? DateTime.now(),
       accountOwner: owner ?? greetingName,
       sourceAccount: sourceAccount,
       destinationAccount: destinationAccount,

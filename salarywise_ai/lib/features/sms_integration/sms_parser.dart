@@ -79,8 +79,12 @@ class ParsedSmsTransaction extends Equatable {
   /// Type of financial event.
   final SmsTransactionType type;
 
-  /// When the transaction occurred.
+  /// When the transaction occurred (from message if present, else receivedAt).
   final DateTime transactionDate;
+
+  /// When the SMS was received on device (metadata). Kept separate from
+  /// transaction timestamp when the message does not include an explicit time.
+  final DateTime? receivedAt;
 
   /// Account owner name as extracted/matched.
   final String? accountOwner;
@@ -133,6 +137,15 @@ class ParsedSmsTransaction extends Equatable {
   /// Optional receipt URL extracted from the SMS.
   final String? receiptUrl;
 
+  /// Destination bank name for interbank transfers.
+  final String? destinationBank;
+
+  /// Channel label (e.g. AWASHPAY).
+  final String? channel;
+
+  /// Total fees (service charge + VAT + other levies) in minor units.
+  final int? totalFeesMinor;
+
   /// Validation status: "valid", "needs_review", "invalid".
   final String validationStatus;
 
@@ -152,6 +165,7 @@ class ParsedSmsTransaction extends Equatable {
     required this.direction,
     required this.type,
     required this.transactionDate,
+    this.receivedAt,
     this.accountOwner,
     this.sourceAccount,
     this.destinationAccount,
@@ -169,6 +183,9 @@ class ParsedSmsTransaction extends Equatable {
     this.totalCreditedMinor,
     this.availableBalanceMinor,
     this.receiptUrl,
+    this.destinationBank,
+    this.channel,
+    this.totalFeesMinor,
     this.validationStatus = 'valid',
     this.rawMessage,
     required this.confidence,
@@ -190,6 +207,7 @@ class ParsedSmsTransaction extends Equatable {
         direction,
         type,
         transactionDate,
+        receivedAt,
         accountOwner,
         sourceAccount,
         destinationAccount,
@@ -207,6 +225,9 @@ class ParsedSmsTransaction extends Equatable {
         totalCreditedMinor,
         availableBalanceMinor,
         receiptUrl,
+        destinationBank,
+        channel,
+        totalFeesMinor,
         validationStatus,
         confidence,
       ];
@@ -230,7 +251,7 @@ abstract class FinancialSmsParser {
 
   /// Parse the message into a [ParsedSmsTransaction]. Returns null when the
   /// message cannot be parsed.
-  ParsedSmsTransaction? parse(String sender, String message);
+  ParsedSmsTransaction? parse(String sender, String message, {DateTime? receivedAt});
 
   /// Validate a parsed transaction. Returns false when required fields are
   /// missing or the numbers don't add up.
@@ -262,6 +283,7 @@ class ConfidenceBand {
 }
 
 /// Parses amounts like "ETB 435.00", "435", "43,500.00" into minor units.
+/// Uses integer decimal parsing (no double) for financial safety.
 class AmountParser {
   static final _pattern = RegExp(
     r'ETB\s*([\d][\d,]*\.?\d*)',
@@ -276,51 +298,81 @@ class AmountParser {
   }
 
   /// Parse an amount string like "435.00" or "43,500.00" into minor units.
+  /// Rejects malformed, negative, or >2-decimal values.
   static int? parseMinor(String amount) {
-    final cleaned = amount.replaceAll(RegExp(r'[,\s]'), '');
-    final value = double.tryParse(cleaned);
-    if (value == null || value.isNaN || value.isInfinite || value < 0) return null;
-    return (value * 100).round();
+    final cleaned = amount.replaceAll(RegExp(r'[,\s]'), '').trim();
+    if (cleaned.isEmpty) return null;
+    if (cleaned.startsWith('-')) return null;
+    if (!RegExp(r'^\d+(\.\d+)?$').hasMatch(cleaned)) return null;
+
+    final parts = cleaned.split('.');
+    final whole = int.tryParse(parts[0].isEmpty ? '0' : parts[0]);
+    if (whole == null || whole < 0) return null;
+
+    var fraction = 0;
+    if (parts.length == 2) {
+      final fracStr = parts[1];
+      if (fracStr.length > 2) return null; // reject unsupported precision
+      final padded = fracStr.padRight(2, '0');
+      fraction = int.tryParse(padded) ?? -1;
+      if (fraction < 0) return null;
+    } else if (parts.length > 2) {
+      return null;
+    }
+
+    // minor units = whole*100 + fraction
+    return whole * 100 + fraction;
   }
 }
 
 /// Parses dates in common Ethiopian SMS formats.
 class DateParser {
-  static const _formats = [
-    r'(\d{1,2})[/-](\d{1,2})[/-](\d{4})',   // DD/MM/YYYY or MM/DD/YYYY
-    r'(\d{1,2})[/-](\d{1,2})[/-](\d{2})',    // DD/MM/YY
-  ];
-
-  /// Best-effort date extraction. Assumes day-first (DD/MM/YYYY) which is the
-  /// common Ethiopian convention. Returns null when no date is found.
+  /// Supports DD/MM/YYYY, DD-MM-YYYY, YYYY-MM-DD. Validates real calendar dates.
   static DateTime? parse(String text) {
-    for (final fmt in _formats) {
-      final regExp = RegExp(fmt);
-      final match = regExp.firstMatch(text);
-      if (match == null) continue;
-      final d1 = int.tryParse(match.group(1)!);
-      final d2 = int.tryParse(match.group(2)!);
-      var d3 = int.tryParse(match.group(3)!);
-      if (d1 == null || d2 == null || d3 == null) continue;
-      if (d3 < 100) d3 += 2000;
-      // Try DD/MM/YYYY first (Ethiopian convention), fall back to MM/DD/YYYY.
-      final candidates = <DateTime?>[
-        _tryDate(d3, d2, d1),
-        _tryDate(d3, d1, d2),
-      ];
-      for (final c in candidates) {
-        if (c != null) return c;
+    final iso = RegExp(r'\b(\d{4})-(\d{2})-(\d{2})\b').firstMatch(text);
+    if (iso != null) {
+      final y = int.tryParse(iso.group(1)!);
+      final m = int.tryParse(iso.group(2)!);
+      final d = int.tryParse(iso.group(3)!);
+      final dt = (y != null && m != null && d != null) ? _validatedDate(y, m, d) : null;
+      if (dt != null) return dt;
+    }
+
+    final dmy = RegExp(r'\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b').firstMatch(text);
+    if (dmy != null) {
+      final a = int.tryParse(dmy.group(1)!);
+      final b = int.tryParse(dmy.group(2)!);
+      final y = int.tryParse(dmy.group(3)!);
+      if (a != null && b != null && y != null) {
+        final ddmmyyyy = _validatedDate(y, b, a); // DD/MM/YYYY preferred
+        final mmddyyyy = _validatedDate(y, a, b);
+        if (a > 12 && ddmmyyyy != null) return ddmmyyyy;
+        if (b > 12 && mmddyyyy != null) return mmddyyyy;
+        if (ddmmyyyy != null) return ddmmyyyy;
+        if (mmddyyyy != null) return mmddyyyy;
+      }
+    }
+
+    final dmy2 = RegExp(r'\b(\d{1,2})[/-](\d{1,2})[/-](\d{2})\b').firstMatch(text);
+    if (dmy2 != null) {
+      final a = int.tryParse(dmy2.group(1)!);
+      final b = int.tryParse(dmy2.group(2)!);
+      var y = int.tryParse(dmy2.group(3)!);
+      if (a != null && b != null && y != null) {
+        y += 2000;
+        final dt = _validatedDate(y, b, a);
+        if (dt != null) return dt;
       }
     }
     return null;
   }
 
-  static DateTime? _tryDate(int year, int month, int day) {
-    try {
-      return DateTime(year, month, day);
-    } on RangeError {
-      return null;
-    }
+  static DateTime? _validatedDate(int year, int month, int day) {
+    if (month < 1 || month > 12) return null;
+    if (day < 1 || day > 31) return null;
+    final dt = DateTime(year, month, day);
+    if (dt.year != year || dt.month != month || dt.day != day) return null;
+    return dt;
   }
 }
 
@@ -358,14 +410,4 @@ DateTime? combineDateTime(DateTime? date, DateTime? time) {
     time.hour,
     time.minute,
   );
-}
-
-/// Extracts the first text between opening and closing delimiters.
-String? _between(String text, String open, String close) {
-  final oi = text.indexOf(open);
-  if (oi < 0) return null;
-  final start = oi + open.length;
-  final ci = text.indexOf(close, start);
-  if (ci < 0) return null;
-  return text.substring(start, ci).trim();
 }

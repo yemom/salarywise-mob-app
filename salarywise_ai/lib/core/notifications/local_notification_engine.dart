@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../ai/local_financial_engine.dart';
 import '../ai/models.dart';
 import '../constants/app_constants.dart';
@@ -194,8 +196,19 @@ class LocalNotificationEngine {
       ));
     }
 
-    // Persist + show, respecting deduplication.
+    // Persist + show, respecting deduplication, disabled categories, and quiet hours.
+    final settingsRows = await _db.getAllSettings();
+    final settings = settingsRows.isEmpty ? null : settingsRows.first;
+    final disabledCategories = _parseDisabledCategories(
+        settings?.disabledNotificationCategories);
+    final inQuietHours = _isQuietHours(
+      context.now,
+      settings?.quietHoursStart,
+      settings?.quietHoursEnd,
+    );
+
     for (final alert in alerts) {
+      if (disabledCategories.contains(alert.type)) continue;
       final cooldown = alert.type == 'SPENDING_ANOMALY'
           ? _anomalyCooldownMinutes
           : _thresholdCooldownMinutes;
@@ -209,15 +222,38 @@ class LocalNotificationEngine {
         notificationType: alert.type,
       ));
 
-      await _notificationService.show(
-        id: rowId,
-        title: alert.title,
-        body: alert.message,
-        channelId: alert.channelId,
-      );
+      if (!inQuietHours) {
+        await _notificationService.show(
+          id: rowId,
+          title: alert.title,
+          body: alert.message,
+          channelId: alert.channelId,
+        );
+      }
       generated.add(alert);
     }
     return generated;
+  }
+
+  static Set<String> _parseDisabledCategories(String? raw) {
+    if (raw == null || raw.isEmpty) return const {};
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      return list.map((e) => e.toString()).toSet();
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  static bool _isQuietHours(DateTime now, int? startHour, int? endHour) {
+    if (startHour == null || endHour == null) return false;
+    final h = now.hour;
+    if (startHour == endHour) return false;
+    if (startHour < endHour) {
+      return h >= startHour && h < endHour;
+    }
+    // Overnight window, e.g. 22 -> 7
+    return h >= startHour || h < endHour;
   }
 
   /// Emits the "analysis complete" notification for the 10-day analysis.

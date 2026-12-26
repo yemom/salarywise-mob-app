@@ -161,6 +161,13 @@ class SettingsScreen extends ConsumerWidget {
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => context.push('/sms-review'),
                       ),
+                      ListTile(
+                        leading: const Icon(Icons.paste_outlined),
+                        title: const Text('Manual SMS import (paste)'),
+                        subtitle: const Text('Import without SMS permission'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/sms-manual-import'),
+                      ),
                     ],
                   ),
                 ),

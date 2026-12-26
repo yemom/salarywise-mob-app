@@ -13,6 +13,10 @@ import 'tables/financial_analysis_table.dart';
 import 'tables/notifications_table.dart';
 import 'tables/settings_table.dart';
 import 'tables/pending_operations_table.dart';
+import 'tables/sms_pending_transactions_table.dart';
+import 'tables/sms_dead_letters_table.dart';
+import 'tables/own_account_transfers_table.dart';
+import 'tables/transaction_adjustments_table.dart';
 
 part 'salarywise_database.g.dart';
 
@@ -29,6 +33,10 @@ part 'salarywise_database.g.dart';
     AppNotifications,
     Settings,
     PendingOperations,
+    SmsPendingTransactions,
+    SmsDeadLetters,
+    OwnAccountTransfers,
+    TransactionAdjustments,
   ],
 )
 class SalaryWiseDatabase extends _$SalaryWiseDatabase {
@@ -43,20 +51,107 @@ class SalaryWiseDatabase extends _$SalaryWiseDatabase {
   SalaryWiseDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
+          await customStatement(
+            'CREATE UNIQUE INDEX IF NOT EXISTS idx_income_dedup_key ON income(dedup_key) WHERE dedup_key IS NOT NULL',
+          );
+          await customStatement(
+            'CREATE UNIQUE INDEX IF NOT EXISTS idx_expenses_dedup_key ON expenses(dedup_key) WHERE dedup_key IS NOT NULL',
+          );
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
             await m.createTable(pendingOperations);
             await m.addColumn(settings, settings.monthlySavingsTarget);
           }
+          if (from < 3) {
+            await m.createTable(smsPendingTransactions);
+          }
+          if (from < 4) {
+            final pendingCols = await _tableColumnNames('sms_pending_transactions');
+            final incomeCols = await _tableColumnNames('income');
+            final expenseCols = await _tableColumnNames('expenses');
+            final settingsCols = await _tableColumnNames('settings');
+
+            await m.createTable(smsDeadLetters);
+            await m.createTable(ownAccountTransfers);
+            await m.createTable(transactionAdjustments);
+
+            if (!pendingCols.contains('native_queue_key')) {
+              await m.addColumn(
+                  smsPendingTransactions, smsPendingTransactions.nativeQueueKey);
+            }
+            if (!pendingCols.contains('processing_status')) {
+              await m.addColumn(
+                  smsPendingTransactions, smsPendingTransactions.processingStatus);
+            }
+            if (!pendingCols.contains('classification')) {
+              await m.addColumn(
+                  smsPendingTransactions, smsPendingTransactions.classification);
+            }
+            if (!pendingCols.contains('review_reason')) {
+              await m.addColumn(
+                  smsPendingTransactions, smsPendingTransactions.reviewReason);
+            }
+            if (!pendingCols.contains('needs_manual_review')) {
+              await m.addColumn(
+                  smsPendingTransactions, smsPendingTransactions.needsManualReview);
+            }
+            if (!pendingCols.contains('linked_transaction_id')) {
+              await m.addColumn(smsPendingTransactions,
+                  smsPendingTransactions.linkedTransactionId);
+            }
+            if (!pendingCols.contains('retry_count')) {
+              await m.addColumn(
+                  smsPendingTransactions, smsPendingTransactions.retryCount);
+            }
+            if (!pendingCols.contains('failure_reason')) {
+              await m.addColumn(
+                  smsPendingTransactions, smsPendingTransactions.failureReason);
+            }
+            if (!pendingCols.contains('last_attempted_at')) {
+              await m.addColumn(
+                  smsPendingTransactions, smsPendingTransactions.lastAttemptedAt);
+            }
+            if (!pendingCols.contains('dead_letter_category')) {
+              await m.addColumn(
+                  smsPendingTransactions, smsPendingTransactions.deadLetterCategory);
+            }
+            if (!incomeCols.contains('dedup_key')) {
+              await m.addColumn(income, income.dedupKey);
+            }
+            if (!expenseCols.contains('dedup_key')) {
+              await m.addColumn(expenses, expenses.dedupKey);
+            }
+            if (!settingsCols.contains('quiet_hours_start')) {
+              await m.addColumn(settings, settings.quietHoursStart);
+            }
+            if (!settingsCols.contains('quiet_hours_end')) {
+              await m.addColumn(settings, settings.quietHoursEnd);
+            }
+            if (!settingsCols.contains('disabled_notification_categories')) {
+              await m.addColumn(
+                  settings, settings.disabledNotificationCategories);
+            }
+            await customStatement(
+              'CREATE UNIQUE INDEX IF NOT EXISTS idx_income_dedup_key ON income(dedup_key) WHERE dedup_key IS NOT NULL',
+            );
+            await customStatement(
+              'CREATE UNIQUE INDEX IF NOT EXISTS idx_expenses_dedup_key ON expenses(dedup_key) WHERE dedup_key IS NOT NULL',
+            );
+          }
         },
       );
+
+  Future<Set<String>> _tableColumnNames(String tableName) async {
+    final rows = await customSelect('PRAGMA table_info($tableName)').get();
+    return rows.map((r) => r.read<String>('name')).toSet();
+  }
 
   // -------------------------------------------------------------------------
   // Users
@@ -387,6 +482,484 @@ class SalaryWiseDatabase extends _$SalaryWiseDatabase {
       (delete(pendingOperations)..where((t) => t.status.equals('applied'))).go();
 
   Future<void> clearPendingOperations() => delete(pendingOperations).go();
+
+  // -------------------------------------------------------------------------
+  // SMS pending transactions
+  // -------------------------------------------------------------------------
+  Future<void> insertSmsPending(SmsPendingTransactionsCompanion row) async {
+    await into(smsPendingTransactions).insert(row, mode: InsertMode.insertOrIgnore);
+  }
+
+  Future<SmsPendingTransaction?> getSmsPendingById(String id) =>
+      (select(smsPendingTransactions)..where((t) => t.id.equals(id))).getSingleOrNull();
+
+  Future<SmsPendingTransaction?> getSmsPendingByDedupKey(String dedupKey) =>
+      (select(smsPendingTransactions)..where((t) => t.dedupKey.equals(dedupKey))).getSingleOrNull();
+
+  Future<List<SmsPendingTransaction>> getPendingSmsTransactions() =>
+      (select(smsPendingTransactions)
+            ..where((t) => t.status.equals('pending'))
+            ..orderBy([(t) => OrderingTerm.desc(t.transactionDate)]))
+          .get();
+
+  Future<int> countPendingSmsTransactions() async {
+    final rows = await getPendingSmsTransactions();
+    return rows.length;
+  }
+
+  Future<int> markSmsPendingRejected(String id) =>
+      (update(smsPendingTransactions)..where((t) => t.id.equals(id))).write(
+        SmsPendingTransactionsCompanion(
+          status: const Value('rejected'),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  Future<int> markSmsPendingConfirmed(String id, {required String ledgerType, required int ledgerId}) =>
+      (update(smsPendingTransactions)..where((t) => t.id.equals(id) & t.status.equals('pending'))).write(
+        SmsPendingTransactionsCompanion(
+          status: const Value('confirmed'),
+          confirmedLedgerType: Value(ledgerType),
+          confirmedLedgerId: Value(ledgerId),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  Future<SmsConfirmDbResult> confirmSmsPendingAsTransferNoImpact(String smsId) async {
+    return transaction<SmsConfirmDbResult>(() async {
+      final existing = await getSmsPendingById(smsId);
+      if (existing == null) return const SmsConfirmDbResult.notFound();
+      if (existing.status == 'confirmed') {
+        return SmsConfirmDbResult.alreadyConfirmed(existing.confirmedLedgerType, existing.confirmedLedgerId);
+      }
+      if (existing.status == 'rejected') return const SmsConfirmDbResult.rejected();
+      await (update(smsPendingTransactions)..where((t) => t.id.equals(smsId) & t.status.equals('pending'))).write(
+        SmsPendingTransactionsCompanion(
+          status: const Value('confirmed'),
+          confirmedLedgerType: const Value('transfer_no_impact'),
+          confirmedLedgerId: const Value(null),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+      return const SmsConfirmDbResult.confirmed('transfer_no_impact', -1);
+    });
+  }
+
+  Future<int> deleteSmsPendingById(String id) =>
+      (delete(smsPendingTransactions)..where((t) => t.id.equals(id))).go();
+
+  Future<void> clearSmsPendingTransactions() => delete(smsPendingTransactions).go();
+
+  Future<bool> smsDedupKeyExists(String dedupKey) async {
+    final row = await getSmsPendingByDedupKey(dedupKey);
+    return row != null;
+  }
+
+  /// Get all SMS pending transactions in dead-letter status.
+  Future<List<SmsPendingTransaction>> getDeadLetterSmsTransactions() =>
+      (select(smsPendingTransactions)
+            ..where((t) => t.processingStatus.equals('dead_letter')))
+          .get();
+
+  /// Atomic confirm: inserts ledger row and marks SMS pending confirmed in one transaction.
+  Future<SmsConfirmDbResult> confirmSmsPendingAtomically({
+    required String smsId,
+    required bool isExpense,
+    required IncomeCompanion? incomeCompanion,
+    required ExpensesCompanion? expenseCompanion,
+  }) async {
+    return transaction<SmsConfirmDbResult>(() async {
+      final existing = await getSmsPendingById(smsId);
+      if (existing == null) return const SmsConfirmDbResult.notFound();
+      if (existing.status == 'confirmed') {
+        return SmsConfirmDbResult.alreadyConfirmed(existing.confirmedLedgerType, existing.confirmedLedgerId);
+      }
+      if (existing.status == 'rejected') {
+        return const SmsConfirmDbResult.rejected();
+      }
+
+      // Ledger-level idempotency: if another SMS row with same dedupKey was already confirmed, do not insert again.
+      final sameDedup = await (select(smsPendingTransactions)
+            ..where((t) => t.dedupKey.equals(existing.dedupKey) & t.status.equals('confirmed')))
+          .getSingleOrNull();
+      if (sameDedup != null) {
+        await markSmsPendingConfirmed(smsId, ledgerType: sameDedup.confirmedLedgerType ?? (isExpense ? 'expense' : 'income'), ledgerId: sameDedup.confirmedLedgerId ?? -1);
+        return SmsConfirmDbResult.alreadyConfirmed(sameDedup.confirmedLedgerType, sameDedup.confirmedLedgerId);
+      }
+
+      // Reference-based guard when provider+reference exists.
+      final ref = existing.transactionReference;
+      if (ref != null && ref.trim().isNotEmpty) {
+        final sameRef = await (select(smsPendingTransactions)
+              ..where((t) => t.providerId.equals(existing.providerId) & t.transactionReference.equals(ref) & t.status.equals('confirmed')))
+            .get();
+        // If any confirmed row has same reference and same amount+direction, treat as duplicate.
+        final dup = sameRef.where((r) => r.amountMinor == existing.amountMinor && r.direction == existing.direction).toList();
+        if (dup.isNotEmpty) {
+          final d = dup.first;
+          await markSmsPendingConfirmed(smsId, ledgerType: d.confirmedLedgerType ?? (isExpense ? 'expense' : 'income'), ledgerId: d.confirmedLedgerId ?? -1);
+          return SmsConfirmDbResult.alreadyConfirmed(d.confirmedLedgerType, d.confirmedLedgerId);
+        }
+      }
+
+      // Cross-source dedupKey guard on ledger tables.
+      final existingLedgerDup = isExpense
+          ? await (select(expenses)
+                ..where((t) => t.dedupKey.equals(existing.dedupKey)))
+              .getSingleOrNull()
+          : await (select(income)
+                ..where((t) => t.dedupKey.equals(existing.dedupKey)))
+              .getSingleOrNull();
+      if (existingLedgerDup != null) {
+        final dupId = isExpense
+            ? (existingLedgerDup as Expense).id
+            : (existingLedgerDup as IncomeData).id;
+        await markSmsPendingConfirmed(smsId,
+            ledgerType: isExpense ? 'expense' : 'income', ledgerId: dupId);
+        return SmsConfirmDbResult.alreadyConfirmed(
+            isExpense ? 'expense' : 'income', dupId);
+      }
+
+      int ledgerId;
+      if (isExpense) {
+        ledgerId = await into(expenses).insert(
+          expenseCompanion!.copyWith(dedupKey: Value(existing.dedupKey)),
+        );
+      } else {
+        ledgerId = await into(income).insert(
+          incomeCompanion!.copyWith(dedupKey: Value(existing.dedupKey)),
+        );
+      }
+      await markSmsPendingConfirmed(smsId, ledgerType: isExpense ? 'expense' : 'income', ledgerId: ledgerId);
+      return SmsConfirmDbResult.confirmed(isExpense ? 'expense' : 'income', ledgerId);
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Cross-source deduplication helpers for Income & Expenses
+  // -------------------------------------------------------------------------
+  Future<bool> incomeDedupKeyExists(String dedupKey) async {
+    final row = await (select(income)..where((t) => t.dedupKey.equals(dedupKey)))
+        .getSingleOrNull();
+    return row != null;
+  }
+
+  Future<bool> expenseDedupKeyExists(String dedupKey) async {
+    final row =
+        await (select(expenses)..where((t) => t.dedupKey.equals(dedupKey)))
+            .getSingleOrNull();
+    return row != null;
+  }
+
+  Future<int?> insertIncomeIdempotent(IncomeCompanion entry) async {
+    return transaction<int?>(() async {
+      final key = entry.dedupKey.present ? entry.dedupKey.value : null;
+      if (key != null && key.isNotEmpty) {
+        final existing = await (select(income)
+              ..where((t) => t.dedupKey.equals(key)))
+            .getSingleOrNull();
+        if (existing != null) return null;
+      }
+      return into(income).insert(entry);
+    });
+  }
+
+  Future<int?> insertExpenseIdempotent(ExpensesCompanion entry) async {
+    return transaction<int?>(() async {
+      final key = entry.dedupKey.present ? entry.dedupKey.value : null;
+      if (key != null && key.isNotEmpty) {
+        final existing = await (select(expenses)
+              ..where((t) => t.dedupKey.equals(key)))
+            .getSingleOrNull();
+        if (existing != null) return null;
+      }
+      return into(expenses).insert(entry);
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // SMS Dead-Letter & Retry Queue
+  // -------------------------------------------------------------------------
+  Future<void> upsertSmsDeadLetter(SmsDeadLettersCompanion row) async {
+    await into(smsDeadLetters).insertOnConflictUpdate(row);
+  }
+
+  Future<SmsDeadLetter?> getSmsDeadLetterByKey(String nativeQueueKey) =>
+      (select(smsDeadLetters)
+            ..where((t) => t.nativeQueueKey.equals(nativeQueueKey)))
+          .getSingleOrNull();
+
+  Future<SmsDeadLetter?> getSmsDeadLetterById(String id) =>
+      (select(smsDeadLetters)..where((t) => t.id.equals(id))).getSingleOrNull();
+
+  Future<List<SmsDeadLetter>> getManualReviewDeadLetters() =>
+      (select(smsDeadLetters)
+            ..where((t) =>
+                t.needsManualReview.equals(true) &
+                t.processingStatus.isIn(['dead_letter', 'permanently_rejected']))
+            ..orderBy([(t) => OrderingTerm.desc(t.lastAttemptedAt)]))
+          .get();
+
+  Future<List<SmsDeadLetter>> getAllSmsDeadLetters() =>
+      (select(smsDeadLetters)
+            ..orderBy([(t) => OrderingTerm.desc(t.lastAttemptedAt)]))
+          .get();
+
+  Future<int> markDeadLetterDismissed(String id) =>
+      (update(smsDeadLetters)..where((t) => t.id.equals(id))).write(
+        SmsDeadLettersCompanion(
+          processingStatus: const Value('dismissed'),
+          needsManualReview: const Value(false),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  Future<int> markDeadLetterResolved(String id) =>
+      (update(smsDeadLetters)..where((t) => t.id.equals(id))).write(
+        SmsDeadLettersCompanion(
+          processingStatus: const Value('resolved'),
+          needsManualReview: const Value(false),
+          updatedAt: Value(DateTime.now()),
+        ),
+      );
+
+  Future<int> deleteSmsDeadLetterById(String id) =>
+      (delete(smsDeadLetters)..where((t) => t.id.equals(id))).go();
+
+  // -------------------------------------------------------------------------
+  // Own-Account Transfers (excluded from income & expenses)
+  // -------------------------------------------------------------------------
+  Future<List<OwnAccountTransfer>> getAllOwnAccountTransfers() =>
+      (select(ownAccountTransfers)
+            ..orderBy([(t) => OrderingTerm.desc(t.transferDate)]))
+          .get();
+
+  Stream<List<OwnAccountTransfer>> watchAllOwnAccountTransfers() =>
+      (select(ownAccountTransfers)
+            ..orderBy([(t) => OrderingTerm.desc(t.transferDate)]))
+          .watch();
+
+  Future<List<OwnAccountTransfer>> getOwnAccountTransfersByDateRange(
+          DateTime start, DateTime end) =>
+      (select(ownAccountTransfers)
+            ..where((t) => t.transferDate.isBetweenValues(start, end)))
+          .get();
+
+  Future<SmsConfirmDbResult> confirmSmsPendingAsOwnTransferAtomically({
+    required String smsId,
+    required String sourceAccount,
+    required String destinationAccount,
+    required int amountMinor,
+    required int feeMinor,
+    required DateTime transferDate,
+    String? reference,
+    int? feeCategoryId,
+    String? paymentMethod,
+  }) async {
+    return transaction<SmsConfirmDbResult>(() async {
+      final existing = await getSmsPendingById(smsId);
+      if (existing == null) return const SmsConfirmDbResult.notFound();
+      if (existing.status == 'confirmed') {
+        return SmsConfirmDbResult.alreadyConfirmed(
+            existing.confirmedLedgerType, existing.confirmedLedgerId);
+      }
+      if (existing.status == 'rejected') {
+        return const SmsConfirmDbResult.rejected();
+      }
+
+      final existingTransfer = await (select(ownAccountTransfers)
+            ..where((t) => t.dedupKey.equals(existing.dedupKey)))
+          .getSingleOrNull();
+      if (existingTransfer != null) {
+        await (update(smsPendingTransactions)
+              ..where((t) => t.id.equals(smsId) & t.status.equals('pending')))
+            .write(SmsPendingTransactionsCompanion(
+          status: const Value('confirmed'),
+          classification: const Value('own_transfer'),
+          confirmedLedgerType: const Value('own_transfer'),
+          confirmedLedgerId: Value(existingTransfer.id),
+          updatedAt: Value(DateTime.now()),
+        ));
+        return SmsConfirmDbResult.alreadyConfirmed(
+            'own_transfer', existingTransfer.id);
+      }
+
+      int? feeExpenseId;
+      if (feeMinor > 0 && feeCategoryId != null) {
+        feeExpenseId = await into(expenses).insert(ExpensesCompanion.insert(
+          title: 'Transfer fee (${reference ?? existing.providerId})',
+          amount: feeMinor,
+          categoryId: feeCategoryId,
+          date: transferDate,
+          paymentMethod: paymentMethod ?? 'bankTransfer',
+          description: Value('Fee for own-account transfer ${reference ?? ''}'),
+          isRecurring: const Value(false),
+          dedupKey: Value('${existing.dedupKey}|fee'),
+        ));
+      }
+
+      final transferId = await into(ownAccountTransfers).insert(
+        OwnAccountTransfersCompanion.insert(
+          sourceAccount: sourceAccount,
+          destinationAccount: destinationAccount,
+          amountMinor: amountMinor,
+          feeMinor: Value(feeMinor),
+          transferDate: transferDate,
+          reference: Value(reference),
+          status: const Value('confirmed'),
+          dedupKey: existing.dedupKey,
+          feeExpenseId: Value(feeExpenseId),
+        ),
+      );
+
+      await (update(smsPendingTransactions)
+            ..where((t) => t.id.equals(smsId) & t.status.equals('pending')))
+          .write(SmsPendingTransactionsCompanion(
+        status: const Value('confirmed'),
+        classification: const Value('own_transfer'),
+        confirmedLedgerType: const Value('own_transfer'),
+        confirmedLedgerId: Value(transferId),
+        updatedAt: Value(DateTime.now()),
+      ));
+
+      return SmsConfirmDbResult.confirmed('own_transfer', transferId);
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // Refunds & Reversals (TransactionAdjustments)
+  // -------------------------------------------------------------------------
+  Future<List<TransactionAdjustment>> getAllTransactionAdjustments() =>
+      (select(transactionAdjustments)
+            ..orderBy([(t) => OrderingTerm.desc(t.adjustmentDate)]))
+          .get();
+
+  Future<List<TransactionAdjustment>> getAdjustmentsForOriginal(
+          String ledgerType, int ledgerId) =>
+      (select(transactionAdjustments)
+            ..where((t) =>
+                t.originalLedgerType.equals(ledgerType) &
+                t.originalLedgerId.equals(ledgerId)))
+          .get();
+
+  Future<SmsConfirmDbResult> confirmSmsPendingAsAdjustmentAtomically({
+    required String smsId,
+    required String adjustmentType, // 'refund' | 'reversal'
+    required String originalLedgerType, // 'expense' | 'income'
+    required int originalLedgerId,
+    required int adjustedAmountMinor,
+    required DateTime adjustmentDate,
+    String? reference,
+  }) async {
+    return transaction<SmsConfirmDbResult>(() async {
+      final existing = await getSmsPendingById(smsId);
+      if (existing == null) return const SmsConfirmDbResult.notFound();
+      if (existing.status == 'confirmed') {
+        return SmsConfirmDbResult.alreadyConfirmed(
+            existing.confirmedLedgerType, existing.confirmedLedgerId);
+      }
+      if (existing.status == 'rejected') {
+        return const SmsConfirmDbResult.rejected();
+      }
+
+      if (adjustedAmountMinor <= 0) {
+        return const SmsConfirmDbResult.validationFailed(
+            'Adjustment amount must be positive');
+      }
+
+      final dup = await (select(transactionAdjustments)
+            ..where((t) => t.dedupKey.equals(existing.dedupKey)))
+          .getSingleOrNull();
+      if (dup != null) {
+        await (update(smsPendingTransactions)
+              ..where((t) => t.id.equals(smsId) & t.status.equals('pending')))
+            .write(SmsPendingTransactionsCompanion(
+          status: const Value('confirmed'),
+          classification: Value(adjustmentType),
+          confirmedLedgerType: Value(adjustmentType),
+          confirmedLedgerId: Value(dup.id),
+          linkedTransactionId: Value(dup.originalLedgerId),
+          updatedAt: Value(DateTime.now()),
+        ));
+        return SmsConfirmDbResult.alreadyConfirmed(adjustmentType, dup.id);
+      }
+
+      int originalAmountMinor;
+      if (originalLedgerType == 'expense') {
+        final orig = await getExpense(originalLedgerId);
+        if (orig == null) {
+          return const SmsConfirmDbResult.validationFailed(
+              'Original expense not found');
+        }
+        originalAmountMinor = orig.amount;
+      } else {
+        final orig = await getIncome(originalLedgerId);
+        if (orig == null) {
+          return const SmsConfirmDbResult.validationFailed(
+              'Original income not found');
+        }
+        originalAmountMinor = orig.amount;
+      }
+
+      final priorAdjustments =
+          await getAdjustmentsForOriginal(originalLedgerType, originalLedgerId);
+      final alreadyAdjusted = priorAdjustments.fold<int>(
+          0, (sum, a) => sum + a.adjustedAmountMinor);
+      final remainingBefore = originalAmountMinor - alreadyAdjusted;
+      if (adjustedAmountMinor > remainingBefore) {
+        return const SmsConfirmDbResult.validationFailed(
+            'Adjustment exceeds remaining original amount');
+      }
+      final remainingAfter = remainingBefore - adjustedAmountMinor;
+
+      final adjId = await into(transactionAdjustments).insert(
+        TransactionAdjustmentsCompanion.insert(
+          adjustmentType: adjustmentType,
+          originalLedgerType: originalLedgerType,
+          originalLedgerId: originalLedgerId,
+          originalAmountMinor: originalAmountMinor,
+          adjustedAmountMinor: adjustedAmountMinor,
+          remainingAmountMinor: remainingAfter,
+          reference: Value(reference),
+          adjustmentDate: adjustmentDate,
+          status: const Value('confirmed'),
+          dedupKey: existing.dedupKey,
+        ),
+      );
+
+      await (update(smsPendingTransactions)
+            ..where((t) => t.id.equals(smsId) & t.status.equals('pending')))
+          .write(SmsPendingTransactionsCompanion(
+        status: const Value('confirmed'),
+        classification: Value(adjustmentType),
+        confirmedLedgerType: Value(adjustmentType),
+        confirmedLedgerId: Value(adjId),
+        linkedTransactionId: Value(originalLedgerId),
+        updatedAt: Value(DateTime.now()),
+      ));
+
+      return SmsConfirmDbResult.confirmed(adjustmentType, adjId);
+    });
+  }
+}
+
+class SmsConfirmDbResult {
+  final String status; // confirmed, alreadyConfirmed, notFound, rejected, validationFailed
+  final String? ledgerType;
+  final int? ledgerId;
+  final String? errorMessage;
+  const SmsConfirmDbResult._(
+      this.status, this.ledgerType, this.ledgerId, [this.errorMessage]);
+  const SmsConfirmDbResult.notFound() : this._('notFound', null, null);
+  const SmsConfirmDbResult.rejected() : this._('rejected', null, null);
+  const SmsConfirmDbResult.validationFailed(String message)
+      : this._('validationFailed', null, null, message);
+  const SmsConfirmDbResult.confirmed(String ledgerType, int ledgerId)
+      : this._('confirmed', ledgerType, ledgerId);
+  const SmsConfirmDbResult.alreadyConfirmed(String? ledgerType, int? ledgerId)
+      : this._('alreadyConfirmed', ledgerType, ledgerId);
+  bool get isConfirmed => status == 'confirmed';
+  bool get isAlreadyConfirmed => status == 'alreadyConfirmed';
 }
 
 /// Convenience getters on generated data classes.

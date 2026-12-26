@@ -1,6 +1,28 @@
 import 'package:salarywise_ai/core/utils/money.dart';
 import 'sms_parser.dart';
 
+/// User-facing or suggested classification for an SMS transaction.
+enum SmsClassification {
+  salary('salary', 'Salary income'),
+  otherIncome('other_income', 'Other income'),
+  expense('expense', 'Expense'),
+  ownTransfer('own_transfer', 'Own-account transfer'),
+  refund('refund', 'Refund'),
+  reversal('reversal', 'Reversal'),
+  unknown('unknown', 'Unknown / needs review');
+
+  const SmsClassification(this.dbValue, this.label);
+  final String dbValue;
+  final String label;
+
+  static SmsClassification fromDb(String? value) {
+    for (final c in values) {
+      if (c.dbValue == value) return c;
+    }
+    return SmsClassification.unknown;
+  }
+}
+
 /// A financial transaction parsed from an SMS, awaiting user confirmation.
 class SmsTransaction {
   final String id;
@@ -30,10 +52,20 @@ class SmsTransaction {
   final int? totalCreditedMinor;
   final int? availableBalanceMinor;
   final String? receiptUrl;
+  final String? destinationBank;
+  final String? channel;
+  final int? totalFeesMinor;
   final String validationStatus;
   final String? rawMessage;
   final double confidence;
   final String? suggestedCategory;
+  final String classification;
+  final String processingStatus;
+  final String? reviewReason;
+  final bool needsManualReview;
+  final String? nativeQueueKey;
+  final int? linkedTransactionId;
+  final DateTime? receivedAt;
   final DateTime createdAt;
 
   const SmsTransaction({
@@ -64,10 +96,20 @@ class SmsTransaction {
     this.totalCreditedMinor,
     this.availableBalanceMinor,
     this.receiptUrl,
+    this.destinationBank,
+    this.channel,
+    this.totalFeesMinor,
     this.validationStatus = 'valid',
     this.rawMessage,
     required this.confidence,
     this.suggestedCategory,
+    this.classification = 'unknown',
+    this.processingStatus = 'pending_review',
+    this.reviewReason,
+    this.needsManualReview = false,
+    this.nativeQueueKey,
+    this.linkedTransactionId,
+    this.receivedAt,
     required this.createdAt,
   });
 
@@ -121,10 +163,14 @@ class SmsTransaction {
       'totalCreditedMinor': totalCreditedMinor,
       'availableBalanceMinor': availableBalanceMinor,
       'receiptUrl': receiptUrl,
+      'destinationBank': destinationBank,
+      'channel': channel,
+      'totalFeesMinor': totalFeesMinor,
       'validationStatus': validationStatus,
       'rawMessage': rawMessage,
       'confidence': confidence,
       'suggestedCategory': suggestedCategory,
+      'receivedAt': receivedAt?.toIso8601String(),
       'createdAt': createdAt.toIso8601String(),
     };
   }
@@ -158,15 +204,25 @@ class SmsTransaction {
       totalCreditedMinor: (json['totalCreditedMinor'] as num?)?.toInt(),
       availableBalanceMinor: (json['availableBalanceMinor'] as num?)?.toInt(),
       receiptUrl: json['receiptUrl'] as String?,
+      destinationBank: json['destinationBank'] as String?,
+      channel: json['channel'] as String?,
+      totalFeesMinor: (json['totalFeesMinor'] as num?)?.toInt(),
       validationStatus: json['validationStatus'] as String? ?? 'valid',
       rawMessage: json['rawMessage'] as String?,
       confidence: (json['confidence'] as num?)?.toDouble() ?? 0.0,
       suggestedCategory: json['suggestedCategory'] as String?,
+      receivedAt: json['receivedAt'] != null
+          ? DateTime.tryParse(json['receivedAt'] as String)
+          : null,
       createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
     );
   }
 
-  factory SmsTransaction.fromParsed(ParsedSmsTransaction parsed, String id) {
+  factory SmsTransaction.fromParsed(ParsedSmsTransaction parsed, String id,
+      {String? nativeQueueKey, String? reviewReason, bool needsManualReview = false}) {
+    final dirStr = _directionToString(parsed.direction);
+    final typeStr = _typeToString(parsed.type);
+    final defaultClassification = _inferInitialClassification(dirStr, typeStr);
     return SmsTransaction(
       id: id,
       provider: parsed.provider,
@@ -175,8 +231,8 @@ class SmsTransaction {
       transactionReference: parsed.transactionReference,
       amountMinor: parsed.amountMinor,
       currency: parsed.currency,
-      direction: _directionToString(parsed.direction),
-      type: _typeToString(parsed.type),
+      direction: dirStr,
+      type: typeStr,
       transactionDate: parsed.transactionDate,
       accountOwner: parsed.accountOwner,
       sourceAccount: parsed.sourceAccount,
@@ -195,12 +251,40 @@ class SmsTransaction {
       totalCreditedMinor: parsed.totalCreditedMinor,
       availableBalanceMinor: parsed.availableBalanceMinor,
       receiptUrl: parsed.receiptUrl,
+      destinationBank: parsed.destinationBank,
+      channel: parsed.channel,
+      totalFeesMinor: parsed.totalFeesMinor ??
+          _computeTotalFees(parsed.feeMinor, parsed.vatAmountMinor, parsed.additionalFeesMinor),
       validationStatus: parsed.validationStatus,
-      rawMessage: parsed.rawMessage,
+      rawMessage: null,
       confidence: parsed.confidence,
       suggestedCategory: _suggestCategory(parsed),
+      classification: defaultClassification,
+      processingStatus: needsManualReview ? 'needs_review' : 'pending_review',
+      reviewReason: reviewReason,
+      needsManualReview: needsManualReview,
+      nativeQueueKey: nativeQueueKey,
+      receivedAt: parsed.receivedAt,
       createdAt: DateTime.now(),
     );
+  }
+
+  static String _inferInitialClassification(String direction, String type) {
+    if (type == 'refund') return SmsClassification.refund.dbValue;
+    if (type == 'reversal') return SmsClassification.reversal.dbValue;
+    if (type == 'ownTransfer') return SmsClassification.ownTransfer.dbValue;
+    // Incoming bank transfers must NOT automatically become salary.
+    if (direction == 'credit') return SmsClassification.unknown.dbValue;
+    if (direction == 'debit' && type == 'moneyTransfer') {
+      return SmsClassification.unknown.dbValue;
+    }
+    if (direction == 'debit') return SmsClassification.expense.dbValue;
+    return SmsClassification.unknown.dbValue;
+  }
+
+  static int? _computeTotalFees(int? fee, int? vat, int? other) {
+    if (fee == null && vat == null && other == null) return null;
+    return (fee ?? 0) + (vat ?? 0) + (other ?? 0);
   }
 
   static String _directionToString(SmsTransactionDirection d) {

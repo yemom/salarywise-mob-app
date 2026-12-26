@@ -1,88 +1,187 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/drift.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../core/database/salarywise_database.dart';
 import 'sms_transaction.dart';
 
-/// File-based JSON store for pending SMS-imported transactions.
-///
-/// Pending review transactions are persisted here so they survive app
-/// restarts. Once a transaction is confirmed/rejected it is removed from this
-/// store and written to the Drift `expenses`/`income` tables.
+/// DB-backed store for pending SMS-imported transactions.
+/// Migrates legacy JSON pending file into Drift on first use.
 class SmsTransactionStore {
   SmsTransactionStore._internal();
   static final SmsTransactionStore instance = SmsTransactionStore._internal();
 
   static const _fileName = 'sms_pending_transactions.json';
+  bool _migrated = false;
 
-  Directory? _appDir;
-  File? _file;
-
-  Future<File> get _dbFile async {
-    if (_file != null) return _file!;
-    _appDir ??= await getApplicationDocumentsDirectory();
-    _file = File('${_appDir!.path}/$_fileName');
-    return _file!;
+  Future<File> get _legacyFile async {
+    final dir = await getApplicationDocumentsDirectory();
+    return File('${dir.path}/$_fileName');
   }
 
-  /// Load all pending transactions from disk.
-  Future<List<SmsTransaction>> loadAll() async {
+  Future<void> _ensureMigrated(SalaryWiseDatabase db) async {
+    if (_migrated) return;
+    _migrated = true;
     try {
-      final file = await _dbFile;
-      if (!await file.exists()) return const [];
+      final file = await _legacyFile;
+      if (!await file.exists()) return;
       final contents = await file.readAsString();
+      if (contents.trim().isEmpty) {
+        await file.delete();
+        return;
+      }
       final decoded = jsonDecode(contents) as List<dynamic>;
-      return decoded
-          .map((e) => SmsTransaction.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } catch (e) {
-      return const [];
+      for (final e in decoded) {
+        final tx = SmsTransaction.fromJson(e as Map<String, dynamic>);
+        await db.insertSmsPending(_toCompanion(tx));
+      }
+      await file.delete();
+    } catch (_) {
+      // Leave legacy file for retry; do not crash app.
+      _migrated = false;
     }
   }
 
-  /// Save all pending transactions to disk (full rewrite).
-  Future<void> saveAll(List<SmsTransaction> transactions) async {
-    final file = await _dbFile;
-    final json = transactions.map((t) => t.toJson()).toList();
-    await file.writeAsString(jsonEncode(json));
+  SmsPendingTransactionsCompanion _toCompanion(SmsTransaction t) {
+    return SmsPendingTransactionsCompanion.insert(
+      id: t.id,
+      providerId: t.provider,
+      sender: t.senderId ?? '',
+      transactionReference: Value(t.transactionReference),
+      direction: t.direction,
+      transactionType: t.type,
+      amountMinor: t.amountMinor,
+      serviceFeeMinor: Value(t.feeMinor),
+      vatMinor: Value(t.vatAmountMinor),
+      additionalFeesMinor: Value(t.additionalFeesMinor),
+      totalDeductedMinor: Value(t.totalDeductedMinor),
+      balanceMinor: Value(t.availableBalanceMinor),
+      currency: Value(t.currency),
+      counterparty: Value(t.counterpartyName ?? t.merchant ?? t.payer),
+      accountIdentifier: Value(t.maskedAccount ?? t.destinationAccount ?? t.sourceAccount),
+      transactionDate: t.transactionDate,
+      receivedAt: Value(t.receivedAt),
+      description: Value(t.description),
+      confidence: Value(t.confidence),
+      status: const Value('pending'),
+      dedupKey: t.dedupKey,
+      rawMessage: const Value(null), // minimize raw SMS retention
+      validationWarnings: const Value('[]'),
+      nativeQueueKey: Value(t.nativeQueueKey),
+      processingStatus: Value(t.processingStatus),
+      classification: Value(t.classification),
+      reviewReason: Value(t.reviewReason),
+      needsManualReview: Value(t.needsManualReview),
+      linkedTransactionId: Value(t.linkedTransactionId),
+      createdAt: Value(DateTime.now()),
+      updatedAt: Value(DateTime.now()),
+    );
   }
 
-  /// Add a transaction if it is not already present (dedup by dedupKey).
-  /// Returns true if the transaction was added, false if it was a duplicate.
-  Future<bool> addIfUnique(SmsTransaction transaction) async {
-    final existing = await loadAll();
-    if (existing.any((t) => t.dedupKey == transaction.dedupKey)) {
-      return false;
+  SmsTransaction _fromRow(SmsPendingTransaction r) {
+    final direction = r.direction;
+    final type = r.transactionType;
+    return SmsTransaction(
+      id: r.id,
+      provider: r.providerId,
+      senderId: r.sender.isEmpty ? null : r.sender,
+      transactionReference: r.transactionReference,
+      amountMinor: r.amountMinor,
+      currency: r.currency,
+      direction: direction,
+      type: type,
+      transactionDate: r.transactionDate,
+      counterpartyName: r.counterparty,
+      maskedAccount: r.accountIdentifier,
+      description: r.description,
+      feeMinor: r.serviceFeeMinor,
+      vatAmountMinor: r.vatMinor,
+      additionalFeesMinor: r.additionalFeesMinor,
+      totalDeductedMinor: r.totalDeductedMinor,
+      availableBalanceMinor: r.balanceMinor,
+      rawMessage: r.rawMessage,
+      confidence: r.confidence,
+      classification: r.classification,
+      processingStatus: r.processingStatus,
+      reviewReason: r.reviewReason,
+      needsManualReview: r.needsManualReview,
+      nativeQueueKey: r.nativeQueueKey,
+      linkedTransactionId: r.linkedTransactionId,
+      createdAt: r.createdAt,
+      receivedAt: r.receivedAt,
+    );
+  }
+
+  Future<List<SmsTransaction>> loadAll({SalaryWiseDatabase? db}) async {
+    if (db == null) return const [];
+    await _ensureMigrated(db);
+    final rows = await db.getPendingSmsTransactions();
+    return rows.map(_fromRow).toList();
+  }
+
+  Future<bool> addIfUnique(SmsTransaction transaction, {SalaryWiseDatabase? db}) async {
+    if (db == null) return false;
+    await _ensureMigrated(db);
+    return db.transaction<bool>(() async {
+      final existing = await db.getSmsPendingByDedupKey(transaction.dedupKey);
+      if (existing != null) return false;
+      if (await db.incomeDedupKeyExists(transaction.dedupKey)) return false;
+      if (await db.expenseDedupKeyExists(transaction.dedupKey)) return false;
+      await db.insertSmsPending(_toCompanion(transaction));
+      final saved = await db.getSmsPendingByDedupKey(transaction.dedupKey);
+      return saved != null;
+    });
+  }
+
+  Future<void> updateClassification(
+    String id,
+    String classification, {
+    SalaryWiseDatabase? db,
+  }) async {
+    if (db == null) return;
+    await _ensureMigrated(db);
+    await (db.update(db.smsPendingTransactions)..where((t) => t.id.equals(id)))
+        .write(SmsPendingTransactionsCompanion(
+      classification: Value(classification),
+      updatedAt: Value(DateTime.now()),
+    ));
+  }
+
+  Future<void> remove(String id, {SalaryWiseDatabase? db}) async {
+    if (db == null) return;
+    await _ensureMigrated(db);
+    await db.deleteSmsPendingById(id);
+  }
+
+  Future<void> reject(String id, {SalaryWiseDatabase? db}) async {
+    if (db == null) return;
+    await _ensureMigrated(db);
+    await db.markSmsPendingRejected(id);
+  }
+
+  Future<SmsTransaction?> getById(String id, {SalaryWiseDatabase? db}) async {
+    if (db == null) return null;
+    await _ensureMigrated(db);
+    final row = await db.getSmsPendingById(id);
+    return row == null ? null : _fromRow(row);
+  }
+
+  Future<int> count({SalaryWiseDatabase? db}) async {
+    if (db == null) return 0;
+    await _ensureMigrated(db);
+    return db.countPendingSmsTransactions();
+  }
+
+  Future<void> clear({SalaryWiseDatabase? db}) async {
+    if (db != null) {
+      await _ensureMigrated(db);
+      await db.clearSmsPendingTransactions();
     }
-    existing.add(transaction);
-    await saveAll(existing);
-    return true;
-  }
-
-  /// Remove a transaction by id.
-  Future<void> remove(String id) async {
-    final existing = await loadAll();
-    existing.removeWhere((t) => t.id == id);
-    await saveAll(existing);
-  }
-
-  /// Get a transaction by id.
-  Future<SmsTransaction?> getById(String id) async {
-    final all = await loadAll();
     try {
-      return all.firstWhere((t) => t.id == id);
-    } on StateError {
-      return null;
-    }
-  }
-
-  /// Count pending transactions.
-  Future<int> count() async => (await loadAll()).length;
-
-  /// Clear all pending transactions.
-  Future<void> clear() async {
-    final file = await _dbFile;
-    if (await file.exists()) await file.delete();
+      final file = await _legacyFile;
+      if (await file.exists()) await file.delete();
+    } catch (_) {}
   }
 }

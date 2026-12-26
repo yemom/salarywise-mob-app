@@ -1,3 +1,4 @@
+import 'awash_bank_parser.dart';
 import 'cbe_interbank_parser.dart';
 import 'cbe_parser.dart';
 import 'sms_parser.dart';
@@ -9,25 +10,24 @@ import 'telebirr_parser.dart';
 /// [FinancialSmsParser.supports] returns true for a given sender/message is used.
 class SmsParserRegistry {
   SmsParserRegistry() {
-    // Register built-in providers. Telebirr and CBE have verified fixtures.
     _parsers.add(TelebirrSmsParser());
-    _parsers.add(CbeInterbankParser()); // matches "transferred to other bank" format
+    // Dedicated Awash parser before generic CBE interbank matcher so verified
+    // Awash-sender messages are attributed to AWASH_BANK (not CBE).
+    _parsers.add(AwashBankParser());
+    _parsers.add(CbeInterbankParser());
     _parsers.add(CbeSmsParser());
     _parsers.add(_DisabledBankParser('boa', 'Bank of Abyssinia'));
-    _parsers.add(_DisabledBankParser('awash', 'Awash Bank'));
     _parsers.add(_DisabledBankParser('dashen', 'Dashen Bank'));
   }
 
   final List<FinancialSmsParser> _parsers = [];
+  final Set<String> _disabledIds = {};
 
-  /// All registered parsers (enabled and disabled).
   List<FinancialSmsParser> get all => List.unmodifiable(_parsers);
 
-  /// Only enabled parsers.
   List<FinancialSmsParser> get enabled =>
-      _parsers.where((p) => p is! _DisabledBankParser).toList();
+      _parsers.where((p) => isEnabled(p.providerId)).toList();
 
-  /// Find a parser by provider id.
   FinancialSmsParser? byId(String providerId) {
     try {
       return _parsers.firstWhere((p) => p.providerId == providerId);
@@ -36,7 +36,6 @@ class SmsParserRegistry {
     }
   }
 
-  /// Find the first enabled parser that supports the given sender/message.
   FinancialSmsParser? find(String sender, String message) {
     for (final parser in enabled) {
       if (parser.supports(sender, message)) return parser;
@@ -44,17 +43,18 @@ class SmsParserRegistry {
     return null;
   }
 
-  /// Enable or disable a provider by id.
   void setEnabled(String providerId, bool enabled) {
-    final parser = byId(providerId);
-    if (parser == null) return;
-    if (parser is _DisabledBankParser) {
-      parser.enabled = enabled;
+    if (enabled) {
+      _disabledIds.remove(providerId);
+    } else {
+      _disabledIds.add(providerId);
     }
+    final parser = byId(providerId);
+    if (parser is _DisabledBankParser) parser.enabled = enabled;
   }
 
-  /// Whether a provider is currently enabled.
   bool isEnabled(String providerId) {
+    if (_disabledIds.contains(providerId)) return false;
     final parser = byId(providerId);
     if (parser == null) return false;
     if (parser is _DisabledBankParser) return parser.enabled;
@@ -70,7 +70,6 @@ class SmsParserRegistry {
 /// Placeholder for bank adapters whose real SMS formats have not yet been
 /// verified. Disabled by default - no parsing is attempted.
 class _DisabledBankParser implements FinancialSmsParser {
-  @override
   bool enabled = false;
 
   final String _id;
@@ -91,7 +90,9 @@ class _DisabledBankParser implements FinancialSmsParser {
   bool supports(String sender, String message) => false;
 
   @override
-  ParsedSmsTransaction? parse(String sender, String message) => null;
+  ParsedSmsTransaction? parse(String sender, String message,
+          {DateTime? receivedAt}) =>
+      null;
 
   @override
   bool validate(ParsedSmsTransaction transaction) => false;

@@ -128,7 +128,7 @@ class TelebirrSmsParser implements FinancialSmsParser {
   }
 
   @override
-  ParsedSmsTransaction? parse(String sender, String message) {
+  ParsedSmsTransaction? parse(String sender, String message, {DateTime? receivedAt}) {
     // Incoming transfer (Format D) - most specific first.
     final incoming = _incomingPattern.firstMatch(message);
     if (incoming != null) {
@@ -144,6 +144,7 @@ class TelebirrSmsParser implements FinancialSmsParser {
         direction: SmsTransactionDirection.debit,
         type: SmsTransactionType.moneyTransfer,
         amountMatch: debitMatch,
+        receivedAt: receivedAt,
       );
     }
 
@@ -156,6 +157,7 @@ class TelebirrSmsParser implements FinancialSmsParser {
         direction: SmsTransactionDirection.credit,
         type: SmsTransactionType.moneyTransfer,
         amountMatch: creditMatch,
+        receivedAt: receivedAt,
       );
     }
 
@@ -200,7 +202,7 @@ class TelebirrSmsParser implements FinancialSmsParser {
       direction: SmsTransactionDirection.credit,
       type: SmsTransactionType.moneyTransfer,
       transactionDate: txDate,
-      accountOwner: owner ?? ownerName ?? greetingName,
+      accountOwner: owner ?? (ownerName.isNotEmpty ? ownerName : greetingName),
       destinationAccount: destinationWallet,
       counterpartyName: sourceInstitution,
       counterpartyAccount: null,
@@ -244,6 +246,7 @@ class TelebirrSmsParser implements FinancialSmsParser {
     required SmsTransactionDirection direction,
     required SmsTransactionType type,
     required RegExpMatch amountMatch,
+    DateTime? receivedAt,
   }) {
     final amountMinor = AmountParser.parseMinor(amountMatch.group(1)!);
     if (amountMinor == null || amountMinor <= 0) return null;
@@ -326,7 +329,7 @@ class TelebirrSmsParser implements FinancialSmsParser {
       currency: currency,
       direction: direction,
       type: type,
-      transactionDate: transactionDate ?? DateTime.now(),
+      transactionDate: transactionDate ?? receivedAt ?? DateTime.now(),
       accountOwner: owner ?? greetingName,
       counterpartyName: merchant,
       counterpartyAccount: maskedPhone,

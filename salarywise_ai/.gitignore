@@ -43,3 +43,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Windows test SQLite native library (downloaded locally)
+sqlite3.dll
+

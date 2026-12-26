@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:salarywise_ai/app/router/app_router.dart';
 import 'package:salarywise_ai/app/theme/app_theme.dart';
+import 'package:salarywise_ai/core/ai/local_financial_engine.dart';
+import 'package:salarywise_ai/core/analysis/analysis_runner_core.dart';
 import 'package:salarywise_ai/core/background/background_service.dart';
+import 'package:salarywise_ai/core/notifications/local_notification_engine.dart';
 import 'package:salarywise_ai/core/notifications/push_notification_service.dart';
 import 'package:salarywise_ai/core/providers/core_providers.dart';
 import 'package:salarywise_ai/core/services/connectivity_service.dart';
@@ -20,15 +23,31 @@ class SalaryWiseApp extends ConsumerStatefulWidget {
   ConsumerState<SalaryWiseApp> createState() => _SalaryWiseAppState();
 }
 
-class _SalaryWiseAppState extends ConsumerState<SalaryWiseApp> {
+class _SalaryWiseAppState extends ConsumerState<SalaryWiseApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Initialize SMS integration listener (no-op if disabled or unsupported).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(smsIntegrationServiceProvider);
       ref.read(smsIntegrationNotifierProvider.notifier).refreshStatus();
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // Recover SMS messages persisted while app was backgrounded/terminated.
+      try { ref.read(smsIntegrationServiceProvider).drainNow(); } catch (_) {}
+      try { ref.read(smsIntegrationNotifierProvider.notifier).refreshStatus(); } catch (_) {}
+    }
   }
 
   @override
@@ -51,10 +70,36 @@ class _SalaryWiseAppState extends ConsumerState<SalaryWiseApp> {
 Future<void> initializeServices() async {
   await DatabaseService().init();
   await NotificationService().init();
-  await NotificationService().requestPermissions();
+  try {
+    await NotificationService().requestPermissions();
+  } catch (_) {
+    // Permission prompt is best-effort; app remains usable offline.
+  }
   await ConnectivityService().init();
   await PinService().hasPin(); // warm up storage
-  await PushNotificationService().init();
+  try {
+    await PushNotificationService().init();
+  } catch (_) {
+    // Firebase/FCM is optional and must never block offline startup.
+  }
   await BackgroundService().init();
   await BackgroundService().schedulePeriodicAnalysis();
+
+  // Offline-first recovery: if a scheduled 10-day analysis was missed while the
+  // app was closed, run it on open. This never requires backend connectivity.
+  try {
+    final db = DatabaseService().database;
+    final settingsRows = await db.getAllSettings();
+    final settings = settingsRows.isEmpty ? null : settingsRows.first;
+    await AnalysisRunnerCore.runIfDue(
+      db: db,
+      engine: const LocalFinancialEngine(),
+      notificationEngine: LocalNotificationEngine(db, NotificationService()),
+      warningThreshold: settings?.warningThreshold ?? 70,
+      criticalThreshold: settings?.criticalThreshold ?? 95,
+      notificationsEnabled: settings?.notificationEnabled ?? true,
+    );
+  } catch (_) {
+    // Analysis recovery is best-effort and must not block app startup.
+  }
 }

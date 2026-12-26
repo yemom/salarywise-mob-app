@@ -21,6 +21,13 @@ class Settings extends Table {
   /// Monthly savings target in minor units (e.g. cents).
   IntColumn get monthlySavingsTarget => integer().withDefault(const Constant(0))();
 
+  IntColumn get quietHoursStart => integer().nullable()();
+
+  IntColumn get quietHoursEnd => integer().nullable()();
+
+  TextColumn get disabledNotificationCategories =>
+      text().withDefault(const Constant('[]'))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

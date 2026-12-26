@@ -550,6 +550,17 @@ class $IncomeTable extends Income with TableInfo<$IncomeTable, IncomeData> {
     requiredDuringInsert: false,
     defaultValue: const Constant('received'),
   );
+  static const VerificationMeta _dedupKeyMeta = const VerificationMeta(
+    'dedupKey',
+  );
+  @override
+  late final GeneratedColumn<String> dedupKey = GeneratedColumn<String>(
+    'dedup_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -572,6 +583,7 @@ class $IncomeTable extends Income with TableInfo<$IncomeTable, IncomeData> {
     description,
     incomeType,
     status,
+    dedupKey,
     createdAt,
   ];
   @override
@@ -644,6 +656,12 @@ class $IncomeTable extends Income with TableInfo<$IncomeTable, IncomeData> {
         status.isAcceptableOrUnknown(data['status']!, _statusMeta),
       );
     }
+    if (data.containsKey('dedup_key')) {
+      context.handle(
+        _dedupKeyMeta,
+        dedupKey.isAcceptableOrUnknown(data['dedup_key']!, _dedupKeyMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -691,6 +709,10 @@ class $IncomeTable extends Income with TableInfo<$IncomeTable, IncomeData> {
         DriftSqlType.string,
         data['${effectivePrefix}status'],
       )!,
+      dedupKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dedup_key'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -713,6 +735,7 @@ class IncomeData extends DataClass implements Insertable<IncomeData> {
   final String? description;
   final String incomeType;
   final String status;
+  final String? dedupKey;
   final DateTime createdAt;
   const IncomeData({
     required this.id,
@@ -723,6 +746,7 @@ class IncomeData extends DataClass implements Insertable<IncomeData> {
     this.description,
     required this.incomeType,
     required this.status,
+    this.dedupKey,
     required this.createdAt,
   });
   @override
@@ -738,6 +762,9 @@ class IncomeData extends DataClass implements Insertable<IncomeData> {
     }
     map['income_type'] = Variable<String>(incomeType);
     map['status'] = Variable<String>(status);
+    if (!nullToAbsent || dedupKey != null) {
+      map['dedup_key'] = Variable<String>(dedupKey);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
@@ -754,6 +781,9 @@ class IncomeData extends DataClass implements Insertable<IncomeData> {
           : Value(description),
       incomeType: Value(incomeType),
       status: Value(status),
+      dedupKey: dedupKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dedupKey),
       createdAt: Value(createdAt),
     );
   }
@@ -772,6 +802,7 @@ class IncomeData extends DataClass implements Insertable<IncomeData> {
       description: serializer.fromJson<String?>(json['description']),
       incomeType: serializer.fromJson<String>(json['incomeType']),
       status: serializer.fromJson<String>(json['status']),
+      dedupKey: serializer.fromJson<String?>(json['dedupKey']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -787,6 +818,7 @@ class IncomeData extends DataClass implements Insertable<IncomeData> {
       'description': serializer.toJson<String?>(description),
       'incomeType': serializer.toJson<String>(incomeType),
       'status': serializer.toJson<String>(status),
+      'dedupKey': serializer.toJson<String?>(dedupKey),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -800,6 +832,7 @@ class IncomeData extends DataClass implements Insertable<IncomeData> {
     Value<String?> description = const Value.absent(),
     String? incomeType,
     String? status,
+    Value<String?> dedupKey = const Value.absent(),
     DateTime? createdAt,
   }) => IncomeData(
     id: id ?? this.id,
@@ -810,6 +843,7 @@ class IncomeData extends DataClass implements Insertable<IncomeData> {
     description: description.present ? description.value : this.description,
     incomeType: incomeType ?? this.incomeType,
     status: status ?? this.status,
+    dedupKey: dedupKey.present ? dedupKey.value : this.dedupKey,
     createdAt: createdAt ?? this.createdAt,
   );
   IncomeData copyWithCompanion(IncomeCompanion data) {
@@ -826,6 +860,7 @@ class IncomeData extends DataClass implements Insertable<IncomeData> {
           ? data.incomeType.value
           : this.incomeType,
       status: data.status.present ? data.status.value : this.status,
+      dedupKey: data.dedupKey.present ? data.dedupKey.value : this.dedupKey,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -841,6 +876,7 @@ class IncomeData extends DataClass implements Insertable<IncomeData> {
           ..write('description: $description, ')
           ..write('incomeType: $incomeType, ')
           ..write('status: $status, ')
+          ..write('dedupKey: $dedupKey, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -856,6 +892,7 @@ class IncomeData extends DataClass implements Insertable<IncomeData> {
     description,
     incomeType,
     status,
+    dedupKey,
     createdAt,
   );
   @override
@@ -870,6 +907,7 @@ class IncomeData extends DataClass implements Insertable<IncomeData> {
           other.description == this.description &&
           other.incomeType == this.incomeType &&
           other.status == this.status &&
+          other.dedupKey == this.dedupKey &&
           other.createdAt == this.createdAt);
 }
 
@@ -882,6 +920,7 @@ class IncomeCompanion extends UpdateCompanion<IncomeData> {
   final Value<String?> description;
   final Value<String> incomeType;
   final Value<String> status;
+  final Value<String?> dedupKey;
   final Value<DateTime> createdAt;
   const IncomeCompanion({
     this.id = const Value.absent(),
@@ -892,6 +931,7 @@ class IncomeCompanion extends UpdateCompanion<IncomeData> {
     this.description = const Value.absent(),
     this.incomeType = const Value.absent(),
     this.status = const Value.absent(),
+    this.dedupKey = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
   IncomeCompanion.insert({
@@ -903,6 +943,7 @@ class IncomeCompanion extends UpdateCompanion<IncomeData> {
     this.description = const Value.absent(),
     required String incomeType,
     this.status = const Value.absent(),
+    this.dedupKey = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : title = Value(title),
        amount = Value(amount),
@@ -918,6 +959,7 @@ class IncomeCompanion extends UpdateCompanion<IncomeData> {
     Expression<String>? description,
     Expression<String>? incomeType,
     Expression<String>? status,
+    Expression<String>? dedupKey,
     Expression<DateTime>? createdAt,
   }) {
     return RawValuesInsertable({
@@ -929,6 +971,7 @@ class IncomeCompanion extends UpdateCompanion<IncomeData> {
       if (description != null) 'description': description,
       if (incomeType != null) 'income_type': incomeType,
       if (status != null) 'status': status,
+      if (dedupKey != null) 'dedup_key': dedupKey,
       if (createdAt != null) 'created_at': createdAt,
     });
   }
@@ -942,6 +985,7 @@ class IncomeCompanion extends UpdateCompanion<IncomeData> {
     Value<String?>? description,
     Value<String>? incomeType,
     Value<String>? status,
+    Value<String?>? dedupKey,
     Value<DateTime>? createdAt,
   }) {
     return IncomeCompanion(
@@ -953,6 +997,7 @@ class IncomeCompanion extends UpdateCompanion<IncomeData> {
       description: description ?? this.description,
       incomeType: incomeType ?? this.incomeType,
       status: status ?? this.status,
+      dedupKey: dedupKey ?? this.dedupKey,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -984,6 +1029,9 @@ class IncomeCompanion extends UpdateCompanion<IncomeData> {
     if (status.present) {
       map['status'] = Variable<String>(status.value);
     }
+    if (dedupKey.present) {
+      map['dedup_key'] = Variable<String>(dedupKey.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1001,6 +1049,7 @@ class IncomeCompanion extends UpdateCompanion<IncomeData> {
           ..write('description: $description, ')
           ..write('incomeType: $incomeType, ')
           ..write('status: $status, ')
+          ..write('dedupKey: $dedupKey, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -1497,6 +1546,17 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _dedupKeyMeta = const VerificationMeta(
+    'dedupKey',
+  );
+  @override
+  late final GeneratedColumn<String> dedupKey = GeneratedColumn<String>(
+    'dedup_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -1519,6 +1579,7 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
     paymentMethod,
     description,
     isRecurring,
+    dedupKey,
     createdAt,
   ];
   @override
@@ -1597,6 +1658,12 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         ),
       );
     }
+    if (data.containsKey('dedup_key')) {
+      context.handle(
+        _dedupKeyMeta,
+        dedupKey.isAcceptableOrUnknown(data['dedup_key']!, _dedupKeyMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -1644,6 +1711,10 @@ class $ExpensesTable extends Expenses with TableInfo<$ExpensesTable, Expense> {
         DriftSqlType.bool,
         data['${effectivePrefix}is_recurring'],
       )!,
+      dedupKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dedup_key'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -1666,6 +1737,7 @@ class Expense extends DataClass implements Insertable<Expense> {
   final String paymentMethod;
   final String? description;
   final bool isRecurring;
+  final String? dedupKey;
   final DateTime createdAt;
   const Expense({
     required this.id,
@@ -1676,6 +1748,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     required this.paymentMethod,
     this.description,
     required this.isRecurring,
+    this.dedupKey,
     required this.createdAt,
   });
   @override
@@ -1691,6 +1764,9 @@ class Expense extends DataClass implements Insertable<Expense> {
       map['description'] = Variable<String>(description);
     }
     map['is_recurring'] = Variable<bool>(isRecurring);
+    if (!nullToAbsent || dedupKey != null) {
+      map['dedup_key'] = Variable<String>(dedupKey);
+    }
     map['created_at'] = Variable<DateTime>(createdAt);
     return map;
   }
@@ -1707,6 +1783,9 @@ class Expense extends DataClass implements Insertable<Expense> {
           ? const Value.absent()
           : Value(description),
       isRecurring: Value(isRecurring),
+      dedupKey: dedupKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dedupKey),
       createdAt: Value(createdAt),
     );
   }
@@ -1725,6 +1804,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       paymentMethod: serializer.fromJson<String>(json['paymentMethod']),
       description: serializer.fromJson<String?>(json['description']),
       isRecurring: serializer.fromJson<bool>(json['isRecurring']),
+      dedupKey: serializer.fromJson<String?>(json['dedupKey']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
   }
@@ -1740,6 +1820,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       'paymentMethod': serializer.toJson<String>(paymentMethod),
       'description': serializer.toJson<String?>(description),
       'isRecurring': serializer.toJson<bool>(isRecurring),
+      'dedupKey': serializer.toJson<String?>(dedupKey),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
   }
@@ -1753,6 +1834,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     String? paymentMethod,
     Value<String?> description = const Value.absent(),
     bool? isRecurring,
+    Value<String?> dedupKey = const Value.absent(),
     DateTime? createdAt,
   }) => Expense(
     id: id ?? this.id,
@@ -1763,6 +1845,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     paymentMethod: paymentMethod ?? this.paymentMethod,
     description: description.present ? description.value : this.description,
     isRecurring: isRecurring ?? this.isRecurring,
+    dedupKey: dedupKey.present ? dedupKey.value : this.dedupKey,
     createdAt: createdAt ?? this.createdAt,
   );
   Expense copyWithCompanion(ExpensesCompanion data) {
@@ -1783,6 +1866,7 @@ class Expense extends DataClass implements Insertable<Expense> {
       isRecurring: data.isRecurring.present
           ? data.isRecurring.value
           : this.isRecurring,
+      dedupKey: data.dedupKey.present ? data.dedupKey.value : this.dedupKey,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -1798,6 +1882,7 @@ class Expense extends DataClass implements Insertable<Expense> {
           ..write('paymentMethod: $paymentMethod, ')
           ..write('description: $description, ')
           ..write('isRecurring: $isRecurring, ')
+          ..write('dedupKey: $dedupKey, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -1813,6 +1898,7 @@ class Expense extends DataClass implements Insertable<Expense> {
     paymentMethod,
     description,
     isRecurring,
+    dedupKey,
     createdAt,
   );
   @override
@@ -1827,6 +1913,7 @@ class Expense extends DataClass implements Insertable<Expense> {
           other.paymentMethod == this.paymentMethod &&
           other.description == this.description &&
           other.isRecurring == this.isRecurring &&
+          other.dedupKey == this.dedupKey &&
           other.createdAt == this.createdAt);
 }
 
@@ -1839,6 +1926,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
   final Value<String> paymentMethod;
   final Value<String?> description;
   final Value<bool> isRecurring;
+  final Value<String?> dedupKey;
   final Value<DateTime> createdAt;
   const ExpensesCompanion({
     this.id = const Value.absent(),
@@ -1849,6 +1937,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     this.paymentMethod = const Value.absent(),
     this.description = const Value.absent(),
     this.isRecurring = const Value.absent(),
+    this.dedupKey = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
   ExpensesCompanion.insert({
@@ -1860,6 +1949,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     required String paymentMethod,
     this.description = const Value.absent(),
     this.isRecurring = const Value.absent(),
+    this.dedupKey = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : title = Value(title),
        amount = Value(amount),
@@ -1875,6 +1965,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Expression<String>? paymentMethod,
     Expression<String>? description,
     Expression<bool>? isRecurring,
+    Expression<String>? dedupKey,
     Expression<DateTime>? createdAt,
   }) {
     return RawValuesInsertable({
@@ -1886,6 +1977,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       if (paymentMethod != null) 'payment_method': paymentMethod,
       if (description != null) 'description': description,
       if (isRecurring != null) 'is_recurring': isRecurring,
+      if (dedupKey != null) 'dedup_key': dedupKey,
       if (createdAt != null) 'created_at': createdAt,
     });
   }
@@ -1899,6 +1991,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     Value<String>? paymentMethod,
     Value<String?>? description,
     Value<bool>? isRecurring,
+    Value<String?>? dedupKey,
     Value<DateTime>? createdAt,
   }) {
     return ExpensesCompanion(
@@ -1910,6 +2003,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
       paymentMethod: paymentMethod ?? this.paymentMethod,
       description: description ?? this.description,
       isRecurring: isRecurring ?? this.isRecurring,
+      dedupKey: dedupKey ?? this.dedupKey,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -1941,6 +2035,9 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
     if (isRecurring.present) {
       map['is_recurring'] = Variable<bool>(isRecurring.value);
     }
+    if (dedupKey.present) {
+      map['dedup_key'] = Variable<String>(dedupKey.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1958,6 +2055,7 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
           ..write('paymentMethod: $paymentMethod, ')
           ..write('description: $description, ')
           ..write('isRecurring: $isRecurring, ')
+          ..write('dedupKey: $dedupKey, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
@@ -4763,6 +4861,40 @@ class $SettingsTable extends Settings with TableInfo<$SettingsTable, Setting> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _quietHoursStartMeta = const VerificationMeta(
+    'quietHoursStart',
+  );
+  @override
+  late final GeneratedColumn<int> quietHoursStart = GeneratedColumn<int>(
+    'quiet_hours_start',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _quietHoursEndMeta = const VerificationMeta(
+    'quietHoursEnd',
+  );
+  @override
+  late final GeneratedColumn<int> quietHoursEnd = GeneratedColumn<int>(
+    'quiet_hours_end',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _disabledNotificationCategoriesMeta =
+      const VerificationMeta('disabledNotificationCategories');
+  @override
+  late final GeneratedColumn<String> disabledNotificationCategories =
+      GeneratedColumn<String>(
+        'disabled_notification_categories',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('[]'),
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4774,6 +4906,9 @@ class $SettingsTable extends Settings with TableInfo<$SettingsTable, Setting> {
     biometricEnabled,
     cloudAIEnabled,
     monthlySavingsTarget,
+    quietHoursStart,
+    quietHoursEnd,
+    disabledNotificationCategories,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4856,6 +4991,33 @@ class $SettingsTable extends Settings with TableInfo<$SettingsTable, Setting> {
         ),
       );
     }
+    if (data.containsKey('quiet_hours_start')) {
+      context.handle(
+        _quietHoursStartMeta,
+        quietHoursStart.isAcceptableOrUnknown(
+          data['quiet_hours_start']!,
+          _quietHoursStartMeta,
+        ),
+      );
+    }
+    if (data.containsKey('quiet_hours_end')) {
+      context.handle(
+        _quietHoursEndMeta,
+        quietHoursEnd.isAcceptableOrUnknown(
+          data['quiet_hours_end']!,
+          _quietHoursEndMeta,
+        ),
+      );
+    }
+    if (data.containsKey('disabled_notification_categories')) {
+      context.handle(
+        _disabledNotificationCategoriesMeta,
+        disabledNotificationCategories.isAcceptableOrUnknown(
+          data['disabled_notification_categories']!,
+          _disabledNotificationCategoriesMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -4901,6 +5063,18 @@ class $SettingsTable extends Settings with TableInfo<$SettingsTable, Setting> {
         DriftSqlType.int,
         data['${effectivePrefix}monthly_savings_target'],
       )!,
+      quietHoursStart: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}quiet_hours_start'],
+      ),
+      quietHoursEnd: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}quiet_hours_end'],
+      ),
+      disabledNotificationCategories: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}disabled_notification_categories'],
+      )!,
     );
   }
 
@@ -4922,6 +5096,9 @@ class Setting extends DataClass implements Insertable<Setting> {
 
   /// Monthly savings target in minor units (e.g. cents).
   final int monthlySavingsTarget;
+  final int? quietHoursStart;
+  final int? quietHoursEnd;
+  final String disabledNotificationCategories;
   const Setting({
     required this.id,
     required this.currency,
@@ -4932,6 +5109,9 @@ class Setting extends DataClass implements Insertable<Setting> {
     required this.biometricEnabled,
     required this.cloudAIEnabled,
     required this.monthlySavingsTarget,
+    this.quietHoursStart,
+    this.quietHoursEnd,
+    required this.disabledNotificationCategories,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4945,6 +5125,15 @@ class Setting extends DataClass implements Insertable<Setting> {
     map['biometric_enabled'] = Variable<bool>(biometricEnabled);
     map['cloud_a_i_enabled'] = Variable<bool>(cloudAIEnabled);
     map['monthly_savings_target'] = Variable<int>(monthlySavingsTarget);
+    if (!nullToAbsent || quietHoursStart != null) {
+      map['quiet_hours_start'] = Variable<int>(quietHoursStart);
+    }
+    if (!nullToAbsent || quietHoursEnd != null) {
+      map['quiet_hours_end'] = Variable<int>(quietHoursEnd);
+    }
+    map['disabled_notification_categories'] = Variable<String>(
+      disabledNotificationCategories,
+    );
     return map;
   }
 
@@ -4959,6 +5148,13 @@ class Setting extends DataClass implements Insertable<Setting> {
       biometricEnabled: Value(biometricEnabled),
       cloudAIEnabled: Value(cloudAIEnabled),
       monthlySavingsTarget: Value(monthlySavingsTarget),
+      quietHoursStart: quietHoursStart == null && nullToAbsent
+          ? const Value.absent()
+          : Value(quietHoursStart),
+      quietHoursEnd: quietHoursEnd == null && nullToAbsent
+          ? const Value.absent()
+          : Value(quietHoursEnd),
+      disabledNotificationCategories: Value(disabledNotificationCategories),
     );
   }
 
@@ -4981,6 +5177,11 @@ class Setting extends DataClass implements Insertable<Setting> {
       monthlySavingsTarget: serializer.fromJson<int>(
         json['monthlySavingsTarget'],
       ),
+      quietHoursStart: serializer.fromJson<int?>(json['quietHoursStart']),
+      quietHoursEnd: serializer.fromJson<int?>(json['quietHoursEnd']),
+      disabledNotificationCategories: serializer.fromJson<String>(
+        json['disabledNotificationCategories'],
+      ),
     );
   }
   @override
@@ -4996,6 +5197,11 @@ class Setting extends DataClass implements Insertable<Setting> {
       'biometricEnabled': serializer.toJson<bool>(biometricEnabled),
       'cloudAIEnabled': serializer.toJson<bool>(cloudAIEnabled),
       'monthlySavingsTarget': serializer.toJson<int>(monthlySavingsTarget),
+      'quietHoursStart': serializer.toJson<int?>(quietHoursStart),
+      'quietHoursEnd': serializer.toJson<int?>(quietHoursEnd),
+      'disabledNotificationCategories': serializer.toJson<String>(
+        disabledNotificationCategories,
+      ),
     };
   }
 
@@ -5009,6 +5215,9 @@ class Setting extends DataClass implements Insertable<Setting> {
     bool? biometricEnabled,
     bool? cloudAIEnabled,
     int? monthlySavingsTarget,
+    Value<int?> quietHoursStart = const Value.absent(),
+    Value<int?> quietHoursEnd = const Value.absent(),
+    String? disabledNotificationCategories,
   }) => Setting(
     id: id ?? this.id,
     currency: currency ?? this.currency,
@@ -5019,6 +5228,14 @@ class Setting extends DataClass implements Insertable<Setting> {
     biometricEnabled: biometricEnabled ?? this.biometricEnabled,
     cloudAIEnabled: cloudAIEnabled ?? this.cloudAIEnabled,
     monthlySavingsTarget: monthlySavingsTarget ?? this.monthlySavingsTarget,
+    quietHoursStart: quietHoursStart.present
+        ? quietHoursStart.value
+        : this.quietHoursStart,
+    quietHoursEnd: quietHoursEnd.present
+        ? quietHoursEnd.value
+        : this.quietHoursEnd,
+    disabledNotificationCategories:
+        disabledNotificationCategories ?? this.disabledNotificationCategories,
   );
   Setting copyWithCompanion(SettingsCompanion data) {
     return Setting(
@@ -5043,6 +5260,16 @@ class Setting extends DataClass implements Insertable<Setting> {
       monthlySavingsTarget: data.monthlySavingsTarget.present
           ? data.monthlySavingsTarget.value
           : this.monthlySavingsTarget,
+      quietHoursStart: data.quietHoursStart.present
+          ? data.quietHoursStart.value
+          : this.quietHoursStart,
+      quietHoursEnd: data.quietHoursEnd.present
+          ? data.quietHoursEnd.value
+          : this.quietHoursEnd,
+      disabledNotificationCategories:
+          data.disabledNotificationCategories.present
+          ? data.disabledNotificationCategories.value
+          : this.disabledNotificationCategories,
     );
   }
 
@@ -5057,7 +5284,12 @@ class Setting extends DataClass implements Insertable<Setting> {
           ..write('criticalThreshold: $criticalThreshold, ')
           ..write('biometricEnabled: $biometricEnabled, ')
           ..write('cloudAIEnabled: $cloudAIEnabled, ')
-          ..write('monthlySavingsTarget: $monthlySavingsTarget')
+          ..write('monthlySavingsTarget: $monthlySavingsTarget, ')
+          ..write('quietHoursStart: $quietHoursStart, ')
+          ..write('quietHoursEnd: $quietHoursEnd, ')
+          ..write(
+            'disabledNotificationCategories: $disabledNotificationCategories',
+          )
           ..write(')'))
         .toString();
   }
@@ -5073,6 +5305,9 @@ class Setting extends DataClass implements Insertable<Setting> {
     biometricEnabled,
     cloudAIEnabled,
     monthlySavingsTarget,
+    quietHoursStart,
+    quietHoursEnd,
+    disabledNotificationCategories,
   );
   @override
   bool operator ==(Object other) =>
@@ -5086,7 +5321,11 @@ class Setting extends DataClass implements Insertable<Setting> {
           other.criticalThreshold == this.criticalThreshold &&
           other.biometricEnabled == this.biometricEnabled &&
           other.cloudAIEnabled == this.cloudAIEnabled &&
-          other.monthlySavingsTarget == this.monthlySavingsTarget);
+          other.monthlySavingsTarget == this.monthlySavingsTarget &&
+          other.quietHoursStart == this.quietHoursStart &&
+          other.quietHoursEnd == this.quietHoursEnd &&
+          other.disabledNotificationCategories ==
+              this.disabledNotificationCategories);
 }
 
 class SettingsCompanion extends UpdateCompanion<Setting> {
@@ -5099,6 +5338,9 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
   final Value<bool> biometricEnabled;
   final Value<bool> cloudAIEnabled;
   final Value<int> monthlySavingsTarget;
+  final Value<int?> quietHoursStart;
+  final Value<int?> quietHoursEnd;
+  final Value<String> disabledNotificationCategories;
   const SettingsCompanion({
     this.id = const Value.absent(),
     this.currency = const Value.absent(),
@@ -5109,6 +5351,9 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
     this.biometricEnabled = const Value.absent(),
     this.cloudAIEnabled = const Value.absent(),
     this.monthlySavingsTarget = const Value.absent(),
+    this.quietHoursStart = const Value.absent(),
+    this.quietHoursEnd = const Value.absent(),
+    this.disabledNotificationCategories = const Value.absent(),
   });
   SettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -5120,6 +5365,9 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
     this.biometricEnabled = const Value.absent(),
     this.cloudAIEnabled = const Value.absent(),
     this.monthlySavingsTarget = const Value.absent(),
+    this.quietHoursStart = const Value.absent(),
+    this.quietHoursEnd = const Value.absent(),
+    this.disabledNotificationCategories = const Value.absent(),
   });
   static Insertable<Setting> custom({
     Expression<int>? id,
@@ -5131,6 +5379,9 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
     Expression<bool>? biometricEnabled,
     Expression<bool>? cloudAIEnabled,
     Expression<int>? monthlySavingsTarget,
+    Expression<int>? quietHoursStart,
+    Expression<int>? quietHoursEnd,
+    Expression<String>? disabledNotificationCategories,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -5144,6 +5395,10 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
       if (cloudAIEnabled != null) 'cloud_a_i_enabled': cloudAIEnabled,
       if (monthlySavingsTarget != null)
         'monthly_savings_target': monthlySavingsTarget,
+      if (quietHoursStart != null) 'quiet_hours_start': quietHoursStart,
+      if (quietHoursEnd != null) 'quiet_hours_end': quietHoursEnd,
+      if (disabledNotificationCategories != null)
+        'disabled_notification_categories': disabledNotificationCategories,
     });
   }
 
@@ -5157,6 +5412,9 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
     Value<bool>? biometricEnabled,
     Value<bool>? cloudAIEnabled,
     Value<int>? monthlySavingsTarget,
+    Value<int?>? quietHoursStart,
+    Value<int?>? quietHoursEnd,
+    Value<String>? disabledNotificationCategories,
   }) {
     return SettingsCompanion(
       id: id ?? this.id,
@@ -5168,6 +5426,10 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
       biometricEnabled: biometricEnabled ?? this.biometricEnabled,
       cloudAIEnabled: cloudAIEnabled ?? this.cloudAIEnabled,
       monthlySavingsTarget: monthlySavingsTarget ?? this.monthlySavingsTarget,
+      quietHoursStart: quietHoursStart ?? this.quietHoursStart,
+      quietHoursEnd: quietHoursEnd ?? this.quietHoursEnd,
+      disabledNotificationCategories:
+          disabledNotificationCategories ?? this.disabledNotificationCategories,
     );
   }
 
@@ -5201,6 +5463,17 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
     if (monthlySavingsTarget.present) {
       map['monthly_savings_target'] = Variable<int>(monthlySavingsTarget.value);
     }
+    if (quietHoursStart.present) {
+      map['quiet_hours_start'] = Variable<int>(quietHoursStart.value);
+    }
+    if (quietHoursEnd.present) {
+      map['quiet_hours_end'] = Variable<int>(quietHoursEnd.value);
+    }
+    if (disabledNotificationCategories.present) {
+      map['disabled_notification_categories'] = Variable<String>(
+        disabledNotificationCategories.value,
+      );
+    }
     return map;
   }
 
@@ -5215,7 +5488,12 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
           ..write('criticalThreshold: $criticalThreshold, ')
           ..write('biometricEnabled: $biometricEnabled, ')
           ..write('cloudAIEnabled: $cloudAIEnabled, ')
-          ..write('monthlySavingsTarget: $monthlySavingsTarget')
+          ..write('monthlySavingsTarget: $monthlySavingsTarget, ')
+          ..write('quietHoursStart: $quietHoursStart, ')
+          ..write('quietHoursEnd: $quietHoursEnd, ')
+          ..write(
+            'disabledNotificationCategories: $disabledNotificationCategories',
+          )
           ..write(')'))
         .toString();
   }
@@ -5931,6 +6209,4380 @@ class PendingOperationsCompanion extends UpdateCompanion<PendingOperation> {
   }
 }
 
+class $SmsPendingTransactionsTable extends SmsPendingTransactions
+    with TableInfo<$SmsPendingTransactionsTable, SmsPendingTransaction> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SmsPendingTransactionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _providerIdMeta = const VerificationMeta(
+    'providerId',
+  );
+  @override
+  late final GeneratedColumn<String> providerId = GeneratedColumn<String>(
+    'provider_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _senderMeta = const VerificationMeta('sender');
+  @override
+  late final GeneratedColumn<String> sender = GeneratedColumn<String>(
+    'sender',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _transactionReferenceMeta =
+      const VerificationMeta('transactionReference');
+  @override
+  late final GeneratedColumn<String> transactionReference =
+      GeneratedColumn<String>(
+        'transaction_reference',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _directionMeta = const VerificationMeta(
+    'direction',
+  );
+  @override
+  late final GeneratedColumn<String> direction = GeneratedColumn<String>(
+    'direction',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _transactionTypeMeta = const VerificationMeta(
+    'transactionType',
+  );
+  @override
+  late final GeneratedColumn<String> transactionType = GeneratedColumn<String>(
+    'transaction_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMinorMeta = const VerificationMeta(
+    'amountMinor',
+  );
+  @override
+  late final GeneratedColumn<int> amountMinor = GeneratedColumn<int>(
+    'amount_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _serviceFeeMinorMeta = const VerificationMeta(
+    'serviceFeeMinor',
+  );
+  @override
+  late final GeneratedColumn<int> serviceFeeMinor = GeneratedColumn<int>(
+    'service_fee_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _vatMinorMeta = const VerificationMeta(
+    'vatMinor',
+  );
+  @override
+  late final GeneratedColumn<int> vatMinor = GeneratedColumn<int>(
+    'vat_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _additionalFeesMinorMeta =
+      const VerificationMeta('additionalFeesMinor');
+  @override
+  late final GeneratedColumn<int> additionalFeesMinor = GeneratedColumn<int>(
+    'additional_fees_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _totalDeductedMinorMeta =
+      const VerificationMeta('totalDeductedMinor');
+  @override
+  late final GeneratedColumn<int> totalDeductedMinor = GeneratedColumn<int>(
+    'total_deducted_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _balanceMinorMeta = const VerificationMeta(
+    'balanceMinor',
+  );
+  @override
+  late final GeneratedColumn<int> balanceMinor = GeneratedColumn<int>(
+    'balance_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  @override
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('ETB'),
+  );
+  static const VerificationMeta _counterpartyMeta = const VerificationMeta(
+    'counterparty',
+  );
+  @override
+  late final GeneratedColumn<String> counterparty = GeneratedColumn<String>(
+    'counterparty',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _accountIdentifierMeta = const VerificationMeta(
+    'accountIdentifier',
+  );
+  @override
+  late final GeneratedColumn<String> accountIdentifier =
+      GeneratedColumn<String>(
+        'account_identifier',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _transactionDateMeta = const VerificationMeta(
+    'transactionDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> transactionDate =
+      GeneratedColumn<DateTime>(
+        'transaction_date',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _receivedAtMeta = const VerificationMeta(
+    'receivedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> receivedAt = GeneratedColumn<DateTime>(
+    'received_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _confidenceMeta = const VerificationMeta(
+    'confidence',
+  );
+  @override
+  late final GeneratedColumn<double> confidence = GeneratedColumn<double>(
+    'confidence',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0.0),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  );
+  static const VerificationMeta _dedupKeyMeta = const VerificationMeta(
+    'dedupKey',
+  );
+  @override
+  late final GeneratedColumn<String> dedupKey = GeneratedColumn<String>(
+    'dedup_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _rawMessageMeta = const VerificationMeta(
+    'rawMessage',
+  );
+  @override
+  late final GeneratedColumn<String> rawMessage = GeneratedColumn<String>(
+    'raw_message',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _validationWarningsMeta =
+      const VerificationMeta('validationWarnings');
+  @override
+  late final GeneratedColumn<String> validationWarnings =
+      GeneratedColumn<String>(
+        'validation_warnings',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('[]'),
+      );
+  static const VerificationMeta _confirmedLedgerTypeMeta =
+      const VerificationMeta('confirmedLedgerType');
+  @override
+  late final GeneratedColumn<String> confirmedLedgerType =
+      GeneratedColumn<String>(
+        'confirmed_ledger_type',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _confirmedLedgerIdMeta = const VerificationMeta(
+    'confirmedLedgerId',
+  );
+  @override
+  late final GeneratedColumn<int> confirmedLedgerId = GeneratedColumn<int>(
+    'confirmed_ledger_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _nativeQueueKeyMeta = const VerificationMeta(
+    'nativeQueueKey',
+  );
+  @override
+  late final GeneratedColumn<String> nativeQueueKey = GeneratedColumn<String>(
+    'native_queue_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _processingStatusMeta = const VerificationMeta(
+    'processingStatus',
+  );
+  @override
+  late final GeneratedColumn<String> processingStatus = GeneratedColumn<String>(
+    'processing_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending_review'),
+  );
+  static const VerificationMeta _classificationMeta = const VerificationMeta(
+    'classification',
+  );
+  @override
+  late final GeneratedColumn<String> classification = GeneratedColumn<String>(
+    'classification',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('unknown'),
+  );
+  static const VerificationMeta _reviewReasonMeta = const VerificationMeta(
+    'reviewReason',
+  );
+  @override
+  late final GeneratedColumn<String> reviewReason = GeneratedColumn<String>(
+    'review_reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _needsManualReviewMeta = const VerificationMeta(
+    'needsManualReview',
+  );
+  @override
+  late final GeneratedColumn<bool> needsManualReview = GeneratedColumn<bool>(
+    'needs_manual_review',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("needs_manual_review" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _linkedTransactionIdMeta =
+      const VerificationMeta('linkedTransactionId');
+  @override
+  late final GeneratedColumn<int> linkedTransactionId = GeneratedColumn<int>(
+    'linked_transaction_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _retryCountMeta = const VerificationMeta(
+    'retryCount',
+  );
+  @override
+  late final GeneratedColumn<int> retryCount = GeneratedColumn<int>(
+    'retry_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _failureReasonMeta = const VerificationMeta(
+    'failureReason',
+  );
+  @override
+  late final GeneratedColumn<String> failureReason = GeneratedColumn<String>(
+    'failure_reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastAttemptedAtMeta = const VerificationMeta(
+    'lastAttemptedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastAttemptedAt =
+      GeneratedColumn<DateTime>(
+        'last_attempted_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _deadLetterCategoryMeta =
+      const VerificationMeta('deadLetterCategory');
+  @override
+  late final GeneratedColumn<String> deadLetterCategory =
+      GeneratedColumn<String>(
+        'dead_letter_category',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    providerId,
+    sender,
+    transactionReference,
+    direction,
+    transactionType,
+    amountMinor,
+    serviceFeeMinor,
+    vatMinor,
+    additionalFeesMinor,
+    totalDeductedMinor,
+    balanceMinor,
+    currency,
+    counterparty,
+    accountIdentifier,
+    transactionDate,
+    receivedAt,
+    description,
+    confidence,
+    status,
+    dedupKey,
+    rawMessage,
+    validationWarnings,
+    confirmedLedgerType,
+    confirmedLedgerId,
+    nativeQueueKey,
+    processingStatus,
+    classification,
+    reviewReason,
+    needsManualReview,
+    linkedTransactionId,
+    retryCount,
+    failureReason,
+    lastAttemptedAt,
+    deadLetterCategory,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sms_pending_transactions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SmsPendingTransaction> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('provider_id')) {
+      context.handle(
+        _providerIdMeta,
+        providerId.isAcceptableOrUnknown(data['provider_id']!, _providerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_providerIdMeta);
+    }
+    if (data.containsKey('sender')) {
+      context.handle(
+        _senderMeta,
+        sender.isAcceptableOrUnknown(data['sender']!, _senderMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_senderMeta);
+    }
+    if (data.containsKey('transaction_reference')) {
+      context.handle(
+        _transactionReferenceMeta,
+        transactionReference.isAcceptableOrUnknown(
+          data['transaction_reference']!,
+          _transactionReferenceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('direction')) {
+      context.handle(
+        _directionMeta,
+        direction.isAcceptableOrUnknown(data['direction']!, _directionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_directionMeta);
+    }
+    if (data.containsKey('transaction_type')) {
+      context.handle(
+        _transactionTypeMeta,
+        transactionType.isAcceptableOrUnknown(
+          data['transaction_type']!,
+          _transactionTypeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_transactionTypeMeta);
+    }
+    if (data.containsKey('amount_minor')) {
+      context.handle(
+        _amountMinorMeta,
+        amountMinor.isAcceptableOrUnknown(
+          data['amount_minor']!,
+          _amountMinorMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMinorMeta);
+    }
+    if (data.containsKey('service_fee_minor')) {
+      context.handle(
+        _serviceFeeMinorMeta,
+        serviceFeeMinor.isAcceptableOrUnknown(
+          data['service_fee_minor']!,
+          _serviceFeeMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('vat_minor')) {
+      context.handle(
+        _vatMinorMeta,
+        vatMinor.isAcceptableOrUnknown(data['vat_minor']!, _vatMinorMeta),
+      );
+    }
+    if (data.containsKey('additional_fees_minor')) {
+      context.handle(
+        _additionalFeesMinorMeta,
+        additionalFeesMinor.isAcceptableOrUnknown(
+          data['additional_fees_minor']!,
+          _additionalFeesMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('total_deducted_minor')) {
+      context.handle(
+        _totalDeductedMinorMeta,
+        totalDeductedMinor.isAcceptableOrUnknown(
+          data['total_deducted_minor']!,
+          _totalDeductedMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('balance_minor')) {
+      context.handle(
+        _balanceMinorMeta,
+        balanceMinor.isAcceptableOrUnknown(
+          data['balance_minor']!,
+          _balanceMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    }
+    if (data.containsKey('counterparty')) {
+      context.handle(
+        _counterpartyMeta,
+        counterparty.isAcceptableOrUnknown(
+          data['counterparty']!,
+          _counterpartyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('account_identifier')) {
+      context.handle(
+        _accountIdentifierMeta,
+        accountIdentifier.isAcceptableOrUnknown(
+          data['account_identifier']!,
+          _accountIdentifierMeta,
+        ),
+      );
+    }
+    if (data.containsKey('transaction_date')) {
+      context.handle(
+        _transactionDateMeta,
+        transactionDate.isAcceptableOrUnknown(
+          data['transaction_date']!,
+          _transactionDateMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_transactionDateMeta);
+    }
+    if (data.containsKey('received_at')) {
+      context.handle(
+        _receivedAtMeta,
+        receivedAt.isAcceptableOrUnknown(data['received_at']!, _receivedAtMeta),
+      );
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('confidence')) {
+      context.handle(
+        _confidenceMeta,
+        confidence.isAcceptableOrUnknown(data['confidence']!, _confidenceMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('dedup_key')) {
+      context.handle(
+        _dedupKeyMeta,
+        dedupKey.isAcceptableOrUnknown(data['dedup_key']!, _dedupKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dedupKeyMeta);
+    }
+    if (data.containsKey('raw_message')) {
+      context.handle(
+        _rawMessageMeta,
+        rawMessage.isAcceptableOrUnknown(data['raw_message']!, _rawMessageMeta),
+      );
+    }
+    if (data.containsKey('validation_warnings')) {
+      context.handle(
+        _validationWarningsMeta,
+        validationWarnings.isAcceptableOrUnknown(
+          data['validation_warnings']!,
+          _validationWarningsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('confirmed_ledger_type')) {
+      context.handle(
+        _confirmedLedgerTypeMeta,
+        confirmedLedgerType.isAcceptableOrUnknown(
+          data['confirmed_ledger_type']!,
+          _confirmedLedgerTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('confirmed_ledger_id')) {
+      context.handle(
+        _confirmedLedgerIdMeta,
+        confirmedLedgerId.isAcceptableOrUnknown(
+          data['confirmed_ledger_id']!,
+          _confirmedLedgerIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('native_queue_key')) {
+      context.handle(
+        _nativeQueueKeyMeta,
+        nativeQueueKey.isAcceptableOrUnknown(
+          data['native_queue_key']!,
+          _nativeQueueKeyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('processing_status')) {
+      context.handle(
+        _processingStatusMeta,
+        processingStatus.isAcceptableOrUnknown(
+          data['processing_status']!,
+          _processingStatusMeta,
+        ),
+      );
+    }
+    if (data.containsKey('classification')) {
+      context.handle(
+        _classificationMeta,
+        classification.isAcceptableOrUnknown(
+          data['classification']!,
+          _classificationMeta,
+        ),
+      );
+    }
+    if (data.containsKey('review_reason')) {
+      context.handle(
+        _reviewReasonMeta,
+        reviewReason.isAcceptableOrUnknown(
+          data['review_reason']!,
+          _reviewReasonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('needs_manual_review')) {
+      context.handle(
+        _needsManualReviewMeta,
+        needsManualReview.isAcceptableOrUnknown(
+          data['needs_manual_review']!,
+          _needsManualReviewMeta,
+        ),
+      );
+    }
+    if (data.containsKey('linked_transaction_id')) {
+      context.handle(
+        _linkedTransactionIdMeta,
+        linkedTransactionId.isAcceptableOrUnknown(
+          data['linked_transaction_id']!,
+          _linkedTransactionIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('retry_count')) {
+      context.handle(
+        _retryCountMeta,
+        retryCount.isAcceptableOrUnknown(data['retry_count']!, _retryCountMeta),
+      );
+    }
+    if (data.containsKey('failure_reason')) {
+      context.handle(
+        _failureReasonMeta,
+        failureReason.isAcceptableOrUnknown(
+          data['failure_reason']!,
+          _failureReasonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_attempted_at')) {
+      context.handle(
+        _lastAttemptedAtMeta,
+        lastAttemptedAt.isAcceptableOrUnknown(
+          data['last_attempted_at']!,
+          _lastAttemptedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('dead_letter_category')) {
+      context.handle(
+        _deadLetterCategoryMeta,
+        deadLetterCategory.isAcceptableOrUnknown(
+          data['dead_letter_category']!,
+          _deadLetterCategoryMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SmsPendingTransaction map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SmsPendingTransaction(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      providerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider_id'],
+      )!,
+      sender: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sender'],
+      )!,
+      transactionReference: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}transaction_reference'],
+      ),
+      direction: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}direction'],
+      )!,
+      transactionType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}transaction_type'],
+      )!,
+      amountMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount_minor'],
+      )!,
+      serviceFeeMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}service_fee_minor'],
+      ),
+      vatMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}vat_minor'],
+      ),
+      additionalFeesMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}additional_fees_minor'],
+      ),
+      totalDeductedMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total_deducted_minor'],
+      ),
+      balanceMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}balance_minor'],
+      ),
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      counterparty: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}counterparty'],
+      ),
+      accountIdentifier: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_identifier'],
+      ),
+      transactionDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}transaction_date'],
+      )!,
+      receivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}received_at'],
+      ),
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      ),
+      confidence: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}confidence'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      dedupKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dedup_key'],
+      )!,
+      rawMessage: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}raw_message'],
+      ),
+      validationWarnings: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}validation_warnings'],
+      )!,
+      confirmedLedgerType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}confirmed_ledger_type'],
+      ),
+      confirmedLedgerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}confirmed_ledger_id'],
+      ),
+      nativeQueueKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}native_queue_key'],
+      ),
+      processingStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}processing_status'],
+      )!,
+      classification: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}classification'],
+      )!,
+      reviewReason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}review_reason'],
+      ),
+      needsManualReview: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}needs_manual_review'],
+      )!,
+      linkedTransactionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}linked_transaction_id'],
+      ),
+      retryCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}retry_count'],
+      )!,
+      failureReason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}failure_reason'],
+      ),
+      lastAttemptedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_attempted_at'],
+      ),
+      deadLetterCategory: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dead_letter_category'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SmsPendingTransactionsTable createAlias(String alias) {
+    return $SmsPendingTransactionsTable(attachedDatabase, alias);
+  }
+}
+
+class SmsPendingTransaction extends DataClass
+    implements Insertable<SmsPendingTransaction> {
+  final String id;
+  final String providerId;
+  final String sender;
+  final String? transactionReference;
+  final String direction;
+  final String transactionType;
+  final int amountMinor;
+  final int? serviceFeeMinor;
+  final int? vatMinor;
+  final int? additionalFeesMinor;
+  final int? totalDeductedMinor;
+  final int? balanceMinor;
+  final String currency;
+  final String? counterparty;
+  final String? accountIdentifier;
+  final DateTime transactionDate;
+  final DateTime? receivedAt;
+  final String? description;
+  final double confidence;
+  final String status;
+  final String dedupKey;
+  final String? rawMessage;
+  final String validationWarnings;
+  final String? confirmedLedgerType;
+  final int? confirmedLedgerId;
+  final String? nativeQueueKey;
+  final String processingStatus;
+  final String classification;
+  final String? reviewReason;
+  final bool needsManualReview;
+  final int? linkedTransactionId;
+  final int retryCount;
+  final String? failureReason;
+  final DateTime? lastAttemptedAt;
+  final String? deadLetterCategory;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const SmsPendingTransaction({
+    required this.id,
+    required this.providerId,
+    required this.sender,
+    this.transactionReference,
+    required this.direction,
+    required this.transactionType,
+    required this.amountMinor,
+    this.serviceFeeMinor,
+    this.vatMinor,
+    this.additionalFeesMinor,
+    this.totalDeductedMinor,
+    this.balanceMinor,
+    required this.currency,
+    this.counterparty,
+    this.accountIdentifier,
+    required this.transactionDate,
+    this.receivedAt,
+    this.description,
+    required this.confidence,
+    required this.status,
+    required this.dedupKey,
+    this.rawMessage,
+    required this.validationWarnings,
+    this.confirmedLedgerType,
+    this.confirmedLedgerId,
+    this.nativeQueueKey,
+    required this.processingStatus,
+    required this.classification,
+    this.reviewReason,
+    required this.needsManualReview,
+    this.linkedTransactionId,
+    required this.retryCount,
+    this.failureReason,
+    this.lastAttemptedAt,
+    this.deadLetterCategory,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['provider_id'] = Variable<String>(providerId);
+    map['sender'] = Variable<String>(sender);
+    if (!nullToAbsent || transactionReference != null) {
+      map['transaction_reference'] = Variable<String>(transactionReference);
+    }
+    map['direction'] = Variable<String>(direction);
+    map['transaction_type'] = Variable<String>(transactionType);
+    map['amount_minor'] = Variable<int>(amountMinor);
+    if (!nullToAbsent || serviceFeeMinor != null) {
+      map['service_fee_minor'] = Variable<int>(serviceFeeMinor);
+    }
+    if (!nullToAbsent || vatMinor != null) {
+      map['vat_minor'] = Variable<int>(vatMinor);
+    }
+    if (!nullToAbsent || additionalFeesMinor != null) {
+      map['additional_fees_minor'] = Variable<int>(additionalFeesMinor);
+    }
+    if (!nullToAbsent || totalDeductedMinor != null) {
+      map['total_deducted_minor'] = Variable<int>(totalDeductedMinor);
+    }
+    if (!nullToAbsent || balanceMinor != null) {
+      map['balance_minor'] = Variable<int>(balanceMinor);
+    }
+    map['currency'] = Variable<String>(currency);
+    if (!nullToAbsent || counterparty != null) {
+      map['counterparty'] = Variable<String>(counterparty);
+    }
+    if (!nullToAbsent || accountIdentifier != null) {
+      map['account_identifier'] = Variable<String>(accountIdentifier);
+    }
+    map['transaction_date'] = Variable<DateTime>(transactionDate);
+    if (!nullToAbsent || receivedAt != null) {
+      map['received_at'] = Variable<DateTime>(receivedAt);
+    }
+    if (!nullToAbsent || description != null) {
+      map['description'] = Variable<String>(description);
+    }
+    map['confidence'] = Variable<double>(confidence);
+    map['status'] = Variable<String>(status);
+    map['dedup_key'] = Variable<String>(dedupKey);
+    if (!nullToAbsent || rawMessage != null) {
+      map['raw_message'] = Variable<String>(rawMessage);
+    }
+    map['validation_warnings'] = Variable<String>(validationWarnings);
+    if (!nullToAbsent || confirmedLedgerType != null) {
+      map['confirmed_ledger_type'] = Variable<String>(confirmedLedgerType);
+    }
+    if (!nullToAbsent || confirmedLedgerId != null) {
+      map['confirmed_ledger_id'] = Variable<int>(confirmedLedgerId);
+    }
+    if (!nullToAbsent || nativeQueueKey != null) {
+      map['native_queue_key'] = Variable<String>(nativeQueueKey);
+    }
+    map['processing_status'] = Variable<String>(processingStatus);
+    map['classification'] = Variable<String>(classification);
+    if (!nullToAbsent || reviewReason != null) {
+      map['review_reason'] = Variable<String>(reviewReason);
+    }
+    map['needs_manual_review'] = Variable<bool>(needsManualReview);
+    if (!nullToAbsent || linkedTransactionId != null) {
+      map['linked_transaction_id'] = Variable<int>(linkedTransactionId);
+    }
+    map['retry_count'] = Variable<int>(retryCount);
+    if (!nullToAbsent || failureReason != null) {
+      map['failure_reason'] = Variable<String>(failureReason);
+    }
+    if (!nullToAbsent || lastAttemptedAt != null) {
+      map['last_attempted_at'] = Variable<DateTime>(lastAttemptedAt);
+    }
+    if (!nullToAbsent || deadLetterCategory != null) {
+      map['dead_letter_category'] = Variable<String>(deadLetterCategory);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  SmsPendingTransactionsCompanion toCompanion(bool nullToAbsent) {
+    return SmsPendingTransactionsCompanion(
+      id: Value(id),
+      providerId: Value(providerId),
+      sender: Value(sender),
+      transactionReference: transactionReference == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transactionReference),
+      direction: Value(direction),
+      transactionType: Value(transactionType),
+      amountMinor: Value(amountMinor),
+      serviceFeeMinor: serviceFeeMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(serviceFeeMinor),
+      vatMinor: vatMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(vatMinor),
+      additionalFeesMinor: additionalFeesMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(additionalFeesMinor),
+      totalDeductedMinor: totalDeductedMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(totalDeductedMinor),
+      balanceMinor: balanceMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(balanceMinor),
+      currency: Value(currency),
+      counterparty: counterparty == null && nullToAbsent
+          ? const Value.absent()
+          : Value(counterparty),
+      accountIdentifier: accountIdentifier == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountIdentifier),
+      transactionDate: Value(transactionDate),
+      receivedAt: receivedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(receivedAt),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
+      confidence: Value(confidence),
+      status: Value(status),
+      dedupKey: Value(dedupKey),
+      rawMessage: rawMessage == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rawMessage),
+      validationWarnings: Value(validationWarnings),
+      confirmedLedgerType: confirmedLedgerType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(confirmedLedgerType),
+      confirmedLedgerId: confirmedLedgerId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(confirmedLedgerId),
+      nativeQueueKey: nativeQueueKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nativeQueueKey),
+      processingStatus: Value(processingStatus),
+      classification: Value(classification),
+      reviewReason: reviewReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reviewReason),
+      needsManualReview: Value(needsManualReview),
+      linkedTransactionId: linkedTransactionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(linkedTransactionId),
+      retryCount: Value(retryCount),
+      failureReason: failureReason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(failureReason),
+      lastAttemptedAt: lastAttemptedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastAttemptedAt),
+      deadLetterCategory: deadLetterCategory == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deadLetterCategory),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory SmsPendingTransaction.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SmsPendingTransaction(
+      id: serializer.fromJson<String>(json['id']),
+      providerId: serializer.fromJson<String>(json['providerId']),
+      sender: serializer.fromJson<String>(json['sender']),
+      transactionReference: serializer.fromJson<String?>(
+        json['transactionReference'],
+      ),
+      direction: serializer.fromJson<String>(json['direction']),
+      transactionType: serializer.fromJson<String>(json['transactionType']),
+      amountMinor: serializer.fromJson<int>(json['amountMinor']),
+      serviceFeeMinor: serializer.fromJson<int?>(json['serviceFeeMinor']),
+      vatMinor: serializer.fromJson<int?>(json['vatMinor']),
+      additionalFeesMinor: serializer.fromJson<int?>(
+        json['additionalFeesMinor'],
+      ),
+      totalDeductedMinor: serializer.fromJson<int?>(json['totalDeductedMinor']),
+      balanceMinor: serializer.fromJson<int?>(json['balanceMinor']),
+      currency: serializer.fromJson<String>(json['currency']),
+      counterparty: serializer.fromJson<String?>(json['counterparty']),
+      accountIdentifier: serializer.fromJson<String?>(
+        json['accountIdentifier'],
+      ),
+      transactionDate: serializer.fromJson<DateTime>(json['transactionDate']),
+      receivedAt: serializer.fromJson<DateTime?>(json['receivedAt']),
+      description: serializer.fromJson<String?>(json['description']),
+      confidence: serializer.fromJson<double>(json['confidence']),
+      status: serializer.fromJson<String>(json['status']),
+      dedupKey: serializer.fromJson<String>(json['dedupKey']),
+      rawMessage: serializer.fromJson<String?>(json['rawMessage']),
+      validationWarnings: serializer.fromJson<String>(
+        json['validationWarnings'],
+      ),
+      confirmedLedgerType: serializer.fromJson<String?>(
+        json['confirmedLedgerType'],
+      ),
+      confirmedLedgerId: serializer.fromJson<int?>(json['confirmedLedgerId']),
+      nativeQueueKey: serializer.fromJson<String?>(json['nativeQueueKey']),
+      processingStatus: serializer.fromJson<String>(json['processingStatus']),
+      classification: serializer.fromJson<String>(json['classification']),
+      reviewReason: serializer.fromJson<String?>(json['reviewReason']),
+      needsManualReview: serializer.fromJson<bool>(json['needsManualReview']),
+      linkedTransactionId: serializer.fromJson<int?>(
+        json['linkedTransactionId'],
+      ),
+      retryCount: serializer.fromJson<int>(json['retryCount']),
+      failureReason: serializer.fromJson<String?>(json['failureReason']),
+      lastAttemptedAt: serializer.fromJson<DateTime?>(json['lastAttemptedAt']),
+      deadLetterCategory: serializer.fromJson<String?>(
+        json['deadLetterCategory'],
+      ),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'providerId': serializer.toJson<String>(providerId),
+      'sender': serializer.toJson<String>(sender),
+      'transactionReference': serializer.toJson<String?>(transactionReference),
+      'direction': serializer.toJson<String>(direction),
+      'transactionType': serializer.toJson<String>(transactionType),
+      'amountMinor': serializer.toJson<int>(amountMinor),
+      'serviceFeeMinor': serializer.toJson<int?>(serviceFeeMinor),
+      'vatMinor': serializer.toJson<int?>(vatMinor),
+      'additionalFeesMinor': serializer.toJson<int?>(additionalFeesMinor),
+      'totalDeductedMinor': serializer.toJson<int?>(totalDeductedMinor),
+      'balanceMinor': serializer.toJson<int?>(balanceMinor),
+      'currency': serializer.toJson<String>(currency),
+      'counterparty': serializer.toJson<String?>(counterparty),
+      'accountIdentifier': serializer.toJson<String?>(accountIdentifier),
+      'transactionDate': serializer.toJson<DateTime>(transactionDate),
+      'receivedAt': serializer.toJson<DateTime?>(receivedAt),
+      'description': serializer.toJson<String?>(description),
+      'confidence': serializer.toJson<double>(confidence),
+      'status': serializer.toJson<String>(status),
+      'dedupKey': serializer.toJson<String>(dedupKey),
+      'rawMessage': serializer.toJson<String?>(rawMessage),
+      'validationWarnings': serializer.toJson<String>(validationWarnings),
+      'confirmedLedgerType': serializer.toJson<String?>(confirmedLedgerType),
+      'confirmedLedgerId': serializer.toJson<int?>(confirmedLedgerId),
+      'nativeQueueKey': serializer.toJson<String?>(nativeQueueKey),
+      'processingStatus': serializer.toJson<String>(processingStatus),
+      'classification': serializer.toJson<String>(classification),
+      'reviewReason': serializer.toJson<String?>(reviewReason),
+      'needsManualReview': serializer.toJson<bool>(needsManualReview),
+      'linkedTransactionId': serializer.toJson<int?>(linkedTransactionId),
+      'retryCount': serializer.toJson<int>(retryCount),
+      'failureReason': serializer.toJson<String?>(failureReason),
+      'lastAttemptedAt': serializer.toJson<DateTime?>(lastAttemptedAt),
+      'deadLetterCategory': serializer.toJson<String?>(deadLetterCategory),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  SmsPendingTransaction copyWith({
+    String? id,
+    String? providerId,
+    String? sender,
+    Value<String?> transactionReference = const Value.absent(),
+    String? direction,
+    String? transactionType,
+    int? amountMinor,
+    Value<int?> serviceFeeMinor = const Value.absent(),
+    Value<int?> vatMinor = const Value.absent(),
+    Value<int?> additionalFeesMinor = const Value.absent(),
+    Value<int?> totalDeductedMinor = const Value.absent(),
+    Value<int?> balanceMinor = const Value.absent(),
+    String? currency,
+    Value<String?> counterparty = const Value.absent(),
+    Value<String?> accountIdentifier = const Value.absent(),
+    DateTime? transactionDate,
+    Value<DateTime?> receivedAt = const Value.absent(),
+    Value<String?> description = const Value.absent(),
+    double? confidence,
+    String? status,
+    String? dedupKey,
+    Value<String?> rawMessage = const Value.absent(),
+    String? validationWarnings,
+    Value<String?> confirmedLedgerType = const Value.absent(),
+    Value<int?> confirmedLedgerId = const Value.absent(),
+    Value<String?> nativeQueueKey = const Value.absent(),
+    String? processingStatus,
+    String? classification,
+    Value<String?> reviewReason = const Value.absent(),
+    bool? needsManualReview,
+    Value<int?> linkedTransactionId = const Value.absent(),
+    int? retryCount,
+    Value<String?> failureReason = const Value.absent(),
+    Value<DateTime?> lastAttemptedAt = const Value.absent(),
+    Value<String?> deadLetterCategory = const Value.absent(),
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => SmsPendingTransaction(
+    id: id ?? this.id,
+    providerId: providerId ?? this.providerId,
+    sender: sender ?? this.sender,
+    transactionReference: transactionReference.present
+        ? transactionReference.value
+        : this.transactionReference,
+    direction: direction ?? this.direction,
+    transactionType: transactionType ?? this.transactionType,
+    amountMinor: amountMinor ?? this.amountMinor,
+    serviceFeeMinor: serviceFeeMinor.present
+        ? serviceFeeMinor.value
+        : this.serviceFeeMinor,
+    vatMinor: vatMinor.present ? vatMinor.value : this.vatMinor,
+    additionalFeesMinor: additionalFeesMinor.present
+        ? additionalFeesMinor.value
+        : this.additionalFeesMinor,
+    totalDeductedMinor: totalDeductedMinor.present
+        ? totalDeductedMinor.value
+        : this.totalDeductedMinor,
+    balanceMinor: balanceMinor.present ? balanceMinor.value : this.balanceMinor,
+    currency: currency ?? this.currency,
+    counterparty: counterparty.present ? counterparty.value : this.counterparty,
+    accountIdentifier: accountIdentifier.present
+        ? accountIdentifier.value
+        : this.accountIdentifier,
+    transactionDate: transactionDate ?? this.transactionDate,
+    receivedAt: receivedAt.present ? receivedAt.value : this.receivedAt,
+    description: description.present ? description.value : this.description,
+    confidence: confidence ?? this.confidence,
+    status: status ?? this.status,
+    dedupKey: dedupKey ?? this.dedupKey,
+    rawMessage: rawMessage.present ? rawMessage.value : this.rawMessage,
+    validationWarnings: validationWarnings ?? this.validationWarnings,
+    confirmedLedgerType: confirmedLedgerType.present
+        ? confirmedLedgerType.value
+        : this.confirmedLedgerType,
+    confirmedLedgerId: confirmedLedgerId.present
+        ? confirmedLedgerId.value
+        : this.confirmedLedgerId,
+    nativeQueueKey: nativeQueueKey.present
+        ? nativeQueueKey.value
+        : this.nativeQueueKey,
+    processingStatus: processingStatus ?? this.processingStatus,
+    classification: classification ?? this.classification,
+    reviewReason: reviewReason.present ? reviewReason.value : this.reviewReason,
+    needsManualReview: needsManualReview ?? this.needsManualReview,
+    linkedTransactionId: linkedTransactionId.present
+        ? linkedTransactionId.value
+        : this.linkedTransactionId,
+    retryCount: retryCount ?? this.retryCount,
+    failureReason: failureReason.present
+        ? failureReason.value
+        : this.failureReason,
+    lastAttemptedAt: lastAttemptedAt.present
+        ? lastAttemptedAt.value
+        : this.lastAttemptedAt,
+    deadLetterCategory: deadLetterCategory.present
+        ? deadLetterCategory.value
+        : this.deadLetterCategory,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  SmsPendingTransaction copyWithCompanion(
+    SmsPendingTransactionsCompanion data,
+  ) {
+    return SmsPendingTransaction(
+      id: data.id.present ? data.id.value : this.id,
+      providerId: data.providerId.present
+          ? data.providerId.value
+          : this.providerId,
+      sender: data.sender.present ? data.sender.value : this.sender,
+      transactionReference: data.transactionReference.present
+          ? data.transactionReference.value
+          : this.transactionReference,
+      direction: data.direction.present ? data.direction.value : this.direction,
+      transactionType: data.transactionType.present
+          ? data.transactionType.value
+          : this.transactionType,
+      amountMinor: data.amountMinor.present
+          ? data.amountMinor.value
+          : this.amountMinor,
+      serviceFeeMinor: data.serviceFeeMinor.present
+          ? data.serviceFeeMinor.value
+          : this.serviceFeeMinor,
+      vatMinor: data.vatMinor.present ? data.vatMinor.value : this.vatMinor,
+      additionalFeesMinor: data.additionalFeesMinor.present
+          ? data.additionalFeesMinor.value
+          : this.additionalFeesMinor,
+      totalDeductedMinor: data.totalDeductedMinor.present
+          ? data.totalDeductedMinor.value
+          : this.totalDeductedMinor,
+      balanceMinor: data.balanceMinor.present
+          ? data.balanceMinor.value
+          : this.balanceMinor,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      counterparty: data.counterparty.present
+          ? data.counterparty.value
+          : this.counterparty,
+      accountIdentifier: data.accountIdentifier.present
+          ? data.accountIdentifier.value
+          : this.accountIdentifier,
+      transactionDate: data.transactionDate.present
+          ? data.transactionDate.value
+          : this.transactionDate,
+      receivedAt: data.receivedAt.present
+          ? data.receivedAt.value
+          : this.receivedAt,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      confidence: data.confidence.present
+          ? data.confidence.value
+          : this.confidence,
+      status: data.status.present ? data.status.value : this.status,
+      dedupKey: data.dedupKey.present ? data.dedupKey.value : this.dedupKey,
+      rawMessage: data.rawMessage.present
+          ? data.rawMessage.value
+          : this.rawMessage,
+      validationWarnings: data.validationWarnings.present
+          ? data.validationWarnings.value
+          : this.validationWarnings,
+      confirmedLedgerType: data.confirmedLedgerType.present
+          ? data.confirmedLedgerType.value
+          : this.confirmedLedgerType,
+      confirmedLedgerId: data.confirmedLedgerId.present
+          ? data.confirmedLedgerId.value
+          : this.confirmedLedgerId,
+      nativeQueueKey: data.nativeQueueKey.present
+          ? data.nativeQueueKey.value
+          : this.nativeQueueKey,
+      processingStatus: data.processingStatus.present
+          ? data.processingStatus.value
+          : this.processingStatus,
+      classification: data.classification.present
+          ? data.classification.value
+          : this.classification,
+      reviewReason: data.reviewReason.present
+          ? data.reviewReason.value
+          : this.reviewReason,
+      needsManualReview: data.needsManualReview.present
+          ? data.needsManualReview.value
+          : this.needsManualReview,
+      linkedTransactionId: data.linkedTransactionId.present
+          ? data.linkedTransactionId.value
+          : this.linkedTransactionId,
+      retryCount: data.retryCount.present
+          ? data.retryCount.value
+          : this.retryCount,
+      failureReason: data.failureReason.present
+          ? data.failureReason.value
+          : this.failureReason,
+      lastAttemptedAt: data.lastAttemptedAt.present
+          ? data.lastAttemptedAt.value
+          : this.lastAttemptedAt,
+      deadLetterCategory: data.deadLetterCategory.present
+          ? data.deadLetterCategory.value
+          : this.deadLetterCategory,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SmsPendingTransaction(')
+          ..write('id: $id, ')
+          ..write('providerId: $providerId, ')
+          ..write('sender: $sender, ')
+          ..write('transactionReference: $transactionReference, ')
+          ..write('direction: $direction, ')
+          ..write('transactionType: $transactionType, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('serviceFeeMinor: $serviceFeeMinor, ')
+          ..write('vatMinor: $vatMinor, ')
+          ..write('additionalFeesMinor: $additionalFeesMinor, ')
+          ..write('totalDeductedMinor: $totalDeductedMinor, ')
+          ..write('balanceMinor: $balanceMinor, ')
+          ..write('currency: $currency, ')
+          ..write('counterparty: $counterparty, ')
+          ..write('accountIdentifier: $accountIdentifier, ')
+          ..write('transactionDate: $transactionDate, ')
+          ..write('receivedAt: $receivedAt, ')
+          ..write('description: $description, ')
+          ..write('confidence: $confidence, ')
+          ..write('status: $status, ')
+          ..write('dedupKey: $dedupKey, ')
+          ..write('rawMessage: $rawMessage, ')
+          ..write('validationWarnings: $validationWarnings, ')
+          ..write('confirmedLedgerType: $confirmedLedgerType, ')
+          ..write('confirmedLedgerId: $confirmedLedgerId, ')
+          ..write('nativeQueueKey: $nativeQueueKey, ')
+          ..write('processingStatus: $processingStatus, ')
+          ..write('classification: $classification, ')
+          ..write('reviewReason: $reviewReason, ')
+          ..write('needsManualReview: $needsManualReview, ')
+          ..write('linkedTransactionId: $linkedTransactionId, ')
+          ..write('retryCount: $retryCount, ')
+          ..write('failureReason: $failureReason, ')
+          ..write('lastAttemptedAt: $lastAttemptedAt, ')
+          ..write('deadLetterCategory: $deadLetterCategory, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    id,
+    providerId,
+    sender,
+    transactionReference,
+    direction,
+    transactionType,
+    amountMinor,
+    serviceFeeMinor,
+    vatMinor,
+    additionalFeesMinor,
+    totalDeductedMinor,
+    balanceMinor,
+    currency,
+    counterparty,
+    accountIdentifier,
+    transactionDate,
+    receivedAt,
+    description,
+    confidence,
+    status,
+    dedupKey,
+    rawMessage,
+    validationWarnings,
+    confirmedLedgerType,
+    confirmedLedgerId,
+    nativeQueueKey,
+    processingStatus,
+    classification,
+    reviewReason,
+    needsManualReview,
+    linkedTransactionId,
+    retryCount,
+    failureReason,
+    lastAttemptedAt,
+    deadLetterCategory,
+    createdAt,
+    updatedAt,
+  ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SmsPendingTransaction &&
+          other.id == this.id &&
+          other.providerId == this.providerId &&
+          other.sender == this.sender &&
+          other.transactionReference == this.transactionReference &&
+          other.direction == this.direction &&
+          other.transactionType == this.transactionType &&
+          other.amountMinor == this.amountMinor &&
+          other.serviceFeeMinor == this.serviceFeeMinor &&
+          other.vatMinor == this.vatMinor &&
+          other.additionalFeesMinor == this.additionalFeesMinor &&
+          other.totalDeductedMinor == this.totalDeductedMinor &&
+          other.balanceMinor == this.balanceMinor &&
+          other.currency == this.currency &&
+          other.counterparty == this.counterparty &&
+          other.accountIdentifier == this.accountIdentifier &&
+          other.transactionDate == this.transactionDate &&
+          other.receivedAt == this.receivedAt &&
+          other.description == this.description &&
+          other.confidence == this.confidence &&
+          other.status == this.status &&
+          other.dedupKey == this.dedupKey &&
+          other.rawMessage == this.rawMessage &&
+          other.validationWarnings == this.validationWarnings &&
+          other.confirmedLedgerType == this.confirmedLedgerType &&
+          other.confirmedLedgerId == this.confirmedLedgerId &&
+          other.nativeQueueKey == this.nativeQueueKey &&
+          other.processingStatus == this.processingStatus &&
+          other.classification == this.classification &&
+          other.reviewReason == this.reviewReason &&
+          other.needsManualReview == this.needsManualReview &&
+          other.linkedTransactionId == this.linkedTransactionId &&
+          other.retryCount == this.retryCount &&
+          other.failureReason == this.failureReason &&
+          other.lastAttemptedAt == this.lastAttemptedAt &&
+          other.deadLetterCategory == this.deadLetterCategory &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class SmsPendingTransactionsCompanion
+    extends UpdateCompanion<SmsPendingTransaction> {
+  final Value<String> id;
+  final Value<String> providerId;
+  final Value<String> sender;
+  final Value<String?> transactionReference;
+  final Value<String> direction;
+  final Value<String> transactionType;
+  final Value<int> amountMinor;
+  final Value<int?> serviceFeeMinor;
+  final Value<int?> vatMinor;
+  final Value<int?> additionalFeesMinor;
+  final Value<int?> totalDeductedMinor;
+  final Value<int?> balanceMinor;
+  final Value<String> currency;
+  final Value<String?> counterparty;
+  final Value<String?> accountIdentifier;
+  final Value<DateTime> transactionDate;
+  final Value<DateTime?> receivedAt;
+  final Value<String?> description;
+  final Value<double> confidence;
+  final Value<String> status;
+  final Value<String> dedupKey;
+  final Value<String?> rawMessage;
+  final Value<String> validationWarnings;
+  final Value<String?> confirmedLedgerType;
+  final Value<int?> confirmedLedgerId;
+  final Value<String?> nativeQueueKey;
+  final Value<String> processingStatus;
+  final Value<String> classification;
+  final Value<String?> reviewReason;
+  final Value<bool> needsManualReview;
+  final Value<int?> linkedTransactionId;
+  final Value<int> retryCount;
+  final Value<String?> failureReason;
+  final Value<DateTime?> lastAttemptedAt;
+  final Value<String?> deadLetterCategory;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const SmsPendingTransactionsCompanion({
+    this.id = const Value.absent(),
+    this.providerId = const Value.absent(),
+    this.sender = const Value.absent(),
+    this.transactionReference = const Value.absent(),
+    this.direction = const Value.absent(),
+    this.transactionType = const Value.absent(),
+    this.amountMinor = const Value.absent(),
+    this.serviceFeeMinor = const Value.absent(),
+    this.vatMinor = const Value.absent(),
+    this.additionalFeesMinor = const Value.absent(),
+    this.totalDeductedMinor = const Value.absent(),
+    this.balanceMinor = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.counterparty = const Value.absent(),
+    this.accountIdentifier = const Value.absent(),
+    this.transactionDate = const Value.absent(),
+    this.receivedAt = const Value.absent(),
+    this.description = const Value.absent(),
+    this.confidence = const Value.absent(),
+    this.status = const Value.absent(),
+    this.dedupKey = const Value.absent(),
+    this.rawMessage = const Value.absent(),
+    this.validationWarnings = const Value.absent(),
+    this.confirmedLedgerType = const Value.absent(),
+    this.confirmedLedgerId = const Value.absent(),
+    this.nativeQueueKey = const Value.absent(),
+    this.processingStatus = const Value.absent(),
+    this.classification = const Value.absent(),
+    this.reviewReason = const Value.absent(),
+    this.needsManualReview = const Value.absent(),
+    this.linkedTransactionId = const Value.absent(),
+    this.retryCount = const Value.absent(),
+    this.failureReason = const Value.absent(),
+    this.lastAttemptedAt = const Value.absent(),
+    this.deadLetterCategory = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SmsPendingTransactionsCompanion.insert({
+    required String id,
+    required String providerId,
+    required String sender,
+    this.transactionReference = const Value.absent(),
+    required String direction,
+    required String transactionType,
+    required int amountMinor,
+    this.serviceFeeMinor = const Value.absent(),
+    this.vatMinor = const Value.absent(),
+    this.additionalFeesMinor = const Value.absent(),
+    this.totalDeductedMinor = const Value.absent(),
+    this.balanceMinor = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.counterparty = const Value.absent(),
+    this.accountIdentifier = const Value.absent(),
+    required DateTime transactionDate,
+    this.receivedAt = const Value.absent(),
+    this.description = const Value.absent(),
+    this.confidence = const Value.absent(),
+    this.status = const Value.absent(),
+    required String dedupKey,
+    this.rawMessage = const Value.absent(),
+    this.validationWarnings = const Value.absent(),
+    this.confirmedLedgerType = const Value.absent(),
+    this.confirmedLedgerId = const Value.absent(),
+    this.nativeQueueKey = const Value.absent(),
+    this.processingStatus = const Value.absent(),
+    this.classification = const Value.absent(),
+    this.reviewReason = const Value.absent(),
+    this.needsManualReview = const Value.absent(),
+    this.linkedTransactionId = const Value.absent(),
+    this.retryCount = const Value.absent(),
+    this.failureReason = const Value.absent(),
+    this.lastAttemptedAt = const Value.absent(),
+    this.deadLetterCategory = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       providerId = Value(providerId),
+       sender = Value(sender),
+       direction = Value(direction),
+       transactionType = Value(transactionType),
+       amountMinor = Value(amountMinor),
+       transactionDate = Value(transactionDate),
+       dedupKey = Value(dedupKey);
+  static Insertable<SmsPendingTransaction> custom({
+    Expression<String>? id,
+    Expression<String>? providerId,
+    Expression<String>? sender,
+    Expression<String>? transactionReference,
+    Expression<String>? direction,
+    Expression<String>? transactionType,
+    Expression<int>? amountMinor,
+    Expression<int>? serviceFeeMinor,
+    Expression<int>? vatMinor,
+    Expression<int>? additionalFeesMinor,
+    Expression<int>? totalDeductedMinor,
+    Expression<int>? balanceMinor,
+    Expression<String>? currency,
+    Expression<String>? counterparty,
+    Expression<String>? accountIdentifier,
+    Expression<DateTime>? transactionDate,
+    Expression<DateTime>? receivedAt,
+    Expression<String>? description,
+    Expression<double>? confidence,
+    Expression<String>? status,
+    Expression<String>? dedupKey,
+    Expression<String>? rawMessage,
+    Expression<String>? validationWarnings,
+    Expression<String>? confirmedLedgerType,
+    Expression<int>? confirmedLedgerId,
+    Expression<String>? nativeQueueKey,
+    Expression<String>? processingStatus,
+    Expression<String>? classification,
+    Expression<String>? reviewReason,
+    Expression<bool>? needsManualReview,
+    Expression<int>? linkedTransactionId,
+    Expression<int>? retryCount,
+    Expression<String>? failureReason,
+    Expression<DateTime>? lastAttemptedAt,
+    Expression<String>? deadLetterCategory,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (providerId != null) 'provider_id': providerId,
+      if (sender != null) 'sender': sender,
+      if (transactionReference != null)
+        'transaction_reference': transactionReference,
+      if (direction != null) 'direction': direction,
+      if (transactionType != null) 'transaction_type': transactionType,
+      if (amountMinor != null) 'amount_minor': amountMinor,
+      if (serviceFeeMinor != null) 'service_fee_minor': serviceFeeMinor,
+      if (vatMinor != null) 'vat_minor': vatMinor,
+      if (additionalFeesMinor != null)
+        'additional_fees_minor': additionalFeesMinor,
+      if (totalDeductedMinor != null)
+        'total_deducted_minor': totalDeductedMinor,
+      if (balanceMinor != null) 'balance_minor': balanceMinor,
+      if (currency != null) 'currency': currency,
+      if (counterparty != null) 'counterparty': counterparty,
+      if (accountIdentifier != null) 'account_identifier': accountIdentifier,
+      if (transactionDate != null) 'transaction_date': transactionDate,
+      if (receivedAt != null) 'received_at': receivedAt,
+      if (description != null) 'description': description,
+      if (confidence != null) 'confidence': confidence,
+      if (status != null) 'status': status,
+      if (dedupKey != null) 'dedup_key': dedupKey,
+      if (rawMessage != null) 'raw_message': rawMessage,
+      if (validationWarnings != null) 'validation_warnings': validationWarnings,
+      if (confirmedLedgerType != null)
+        'confirmed_ledger_type': confirmedLedgerType,
+      if (confirmedLedgerId != null) 'confirmed_ledger_id': confirmedLedgerId,
+      if (nativeQueueKey != null) 'native_queue_key': nativeQueueKey,
+      if (processingStatus != null) 'processing_status': processingStatus,
+      if (classification != null) 'classification': classification,
+      if (reviewReason != null) 'review_reason': reviewReason,
+      if (needsManualReview != null) 'needs_manual_review': needsManualReview,
+      if (linkedTransactionId != null)
+        'linked_transaction_id': linkedTransactionId,
+      if (retryCount != null) 'retry_count': retryCount,
+      if (failureReason != null) 'failure_reason': failureReason,
+      if (lastAttemptedAt != null) 'last_attempted_at': lastAttemptedAt,
+      if (deadLetterCategory != null)
+        'dead_letter_category': deadLetterCategory,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SmsPendingTransactionsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? providerId,
+    Value<String>? sender,
+    Value<String?>? transactionReference,
+    Value<String>? direction,
+    Value<String>? transactionType,
+    Value<int>? amountMinor,
+    Value<int?>? serviceFeeMinor,
+    Value<int?>? vatMinor,
+    Value<int?>? additionalFeesMinor,
+    Value<int?>? totalDeductedMinor,
+    Value<int?>? balanceMinor,
+    Value<String>? currency,
+    Value<String?>? counterparty,
+    Value<String?>? accountIdentifier,
+    Value<DateTime>? transactionDate,
+    Value<DateTime?>? receivedAt,
+    Value<String?>? description,
+    Value<double>? confidence,
+    Value<String>? status,
+    Value<String>? dedupKey,
+    Value<String?>? rawMessage,
+    Value<String>? validationWarnings,
+    Value<String?>? confirmedLedgerType,
+    Value<int?>? confirmedLedgerId,
+    Value<String?>? nativeQueueKey,
+    Value<String>? processingStatus,
+    Value<String>? classification,
+    Value<String?>? reviewReason,
+    Value<bool>? needsManualReview,
+    Value<int?>? linkedTransactionId,
+    Value<int>? retryCount,
+    Value<String?>? failureReason,
+    Value<DateTime?>? lastAttemptedAt,
+    Value<String?>? deadLetterCategory,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return SmsPendingTransactionsCompanion(
+      id: id ?? this.id,
+      providerId: providerId ?? this.providerId,
+      sender: sender ?? this.sender,
+      transactionReference: transactionReference ?? this.transactionReference,
+      direction: direction ?? this.direction,
+      transactionType: transactionType ?? this.transactionType,
+      amountMinor: amountMinor ?? this.amountMinor,
+      serviceFeeMinor: serviceFeeMinor ?? this.serviceFeeMinor,
+      vatMinor: vatMinor ?? this.vatMinor,
+      additionalFeesMinor: additionalFeesMinor ?? this.additionalFeesMinor,
+      totalDeductedMinor: totalDeductedMinor ?? this.totalDeductedMinor,
+      balanceMinor: balanceMinor ?? this.balanceMinor,
+      currency: currency ?? this.currency,
+      counterparty: counterparty ?? this.counterparty,
+      accountIdentifier: accountIdentifier ?? this.accountIdentifier,
+      transactionDate: transactionDate ?? this.transactionDate,
+      receivedAt: receivedAt ?? this.receivedAt,
+      description: description ?? this.description,
+      confidence: confidence ?? this.confidence,
+      status: status ?? this.status,
+      dedupKey: dedupKey ?? this.dedupKey,
+      rawMessage: rawMessage ?? this.rawMessage,
+      validationWarnings: validationWarnings ?? this.validationWarnings,
+      confirmedLedgerType: confirmedLedgerType ?? this.confirmedLedgerType,
+      confirmedLedgerId: confirmedLedgerId ?? this.confirmedLedgerId,
+      nativeQueueKey: nativeQueueKey ?? this.nativeQueueKey,
+      processingStatus: processingStatus ?? this.processingStatus,
+      classification: classification ?? this.classification,
+      reviewReason: reviewReason ?? this.reviewReason,
+      needsManualReview: needsManualReview ?? this.needsManualReview,
+      linkedTransactionId: linkedTransactionId ?? this.linkedTransactionId,
+      retryCount: retryCount ?? this.retryCount,
+      failureReason: failureReason ?? this.failureReason,
+      lastAttemptedAt: lastAttemptedAt ?? this.lastAttemptedAt,
+      deadLetterCategory: deadLetterCategory ?? this.deadLetterCategory,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (providerId.present) {
+      map['provider_id'] = Variable<String>(providerId.value);
+    }
+    if (sender.present) {
+      map['sender'] = Variable<String>(sender.value);
+    }
+    if (transactionReference.present) {
+      map['transaction_reference'] = Variable<String>(
+        transactionReference.value,
+      );
+    }
+    if (direction.present) {
+      map['direction'] = Variable<String>(direction.value);
+    }
+    if (transactionType.present) {
+      map['transaction_type'] = Variable<String>(transactionType.value);
+    }
+    if (amountMinor.present) {
+      map['amount_minor'] = Variable<int>(amountMinor.value);
+    }
+    if (serviceFeeMinor.present) {
+      map['service_fee_minor'] = Variable<int>(serviceFeeMinor.value);
+    }
+    if (vatMinor.present) {
+      map['vat_minor'] = Variable<int>(vatMinor.value);
+    }
+    if (additionalFeesMinor.present) {
+      map['additional_fees_minor'] = Variable<int>(additionalFeesMinor.value);
+    }
+    if (totalDeductedMinor.present) {
+      map['total_deducted_minor'] = Variable<int>(totalDeductedMinor.value);
+    }
+    if (balanceMinor.present) {
+      map['balance_minor'] = Variable<int>(balanceMinor.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (counterparty.present) {
+      map['counterparty'] = Variable<String>(counterparty.value);
+    }
+    if (accountIdentifier.present) {
+      map['account_identifier'] = Variable<String>(accountIdentifier.value);
+    }
+    if (transactionDate.present) {
+      map['transaction_date'] = Variable<DateTime>(transactionDate.value);
+    }
+    if (receivedAt.present) {
+      map['received_at'] = Variable<DateTime>(receivedAt.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (confidence.present) {
+      map['confidence'] = Variable<double>(confidence.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (dedupKey.present) {
+      map['dedup_key'] = Variable<String>(dedupKey.value);
+    }
+    if (rawMessage.present) {
+      map['raw_message'] = Variable<String>(rawMessage.value);
+    }
+    if (validationWarnings.present) {
+      map['validation_warnings'] = Variable<String>(validationWarnings.value);
+    }
+    if (confirmedLedgerType.present) {
+      map['confirmed_ledger_type'] = Variable<String>(
+        confirmedLedgerType.value,
+      );
+    }
+    if (confirmedLedgerId.present) {
+      map['confirmed_ledger_id'] = Variable<int>(confirmedLedgerId.value);
+    }
+    if (nativeQueueKey.present) {
+      map['native_queue_key'] = Variable<String>(nativeQueueKey.value);
+    }
+    if (processingStatus.present) {
+      map['processing_status'] = Variable<String>(processingStatus.value);
+    }
+    if (classification.present) {
+      map['classification'] = Variable<String>(classification.value);
+    }
+    if (reviewReason.present) {
+      map['review_reason'] = Variable<String>(reviewReason.value);
+    }
+    if (needsManualReview.present) {
+      map['needs_manual_review'] = Variable<bool>(needsManualReview.value);
+    }
+    if (linkedTransactionId.present) {
+      map['linked_transaction_id'] = Variable<int>(linkedTransactionId.value);
+    }
+    if (retryCount.present) {
+      map['retry_count'] = Variable<int>(retryCount.value);
+    }
+    if (failureReason.present) {
+      map['failure_reason'] = Variable<String>(failureReason.value);
+    }
+    if (lastAttemptedAt.present) {
+      map['last_attempted_at'] = Variable<DateTime>(lastAttemptedAt.value);
+    }
+    if (deadLetterCategory.present) {
+      map['dead_letter_category'] = Variable<String>(deadLetterCategory.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SmsPendingTransactionsCompanion(')
+          ..write('id: $id, ')
+          ..write('providerId: $providerId, ')
+          ..write('sender: $sender, ')
+          ..write('transactionReference: $transactionReference, ')
+          ..write('direction: $direction, ')
+          ..write('transactionType: $transactionType, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('serviceFeeMinor: $serviceFeeMinor, ')
+          ..write('vatMinor: $vatMinor, ')
+          ..write('additionalFeesMinor: $additionalFeesMinor, ')
+          ..write('totalDeductedMinor: $totalDeductedMinor, ')
+          ..write('balanceMinor: $balanceMinor, ')
+          ..write('currency: $currency, ')
+          ..write('counterparty: $counterparty, ')
+          ..write('accountIdentifier: $accountIdentifier, ')
+          ..write('transactionDate: $transactionDate, ')
+          ..write('receivedAt: $receivedAt, ')
+          ..write('description: $description, ')
+          ..write('confidence: $confidence, ')
+          ..write('status: $status, ')
+          ..write('dedupKey: $dedupKey, ')
+          ..write('rawMessage: $rawMessage, ')
+          ..write('validationWarnings: $validationWarnings, ')
+          ..write('confirmedLedgerType: $confirmedLedgerType, ')
+          ..write('confirmedLedgerId: $confirmedLedgerId, ')
+          ..write('nativeQueueKey: $nativeQueueKey, ')
+          ..write('processingStatus: $processingStatus, ')
+          ..write('classification: $classification, ')
+          ..write('reviewReason: $reviewReason, ')
+          ..write('needsManualReview: $needsManualReview, ')
+          ..write('linkedTransactionId: $linkedTransactionId, ')
+          ..write('retryCount: $retryCount, ')
+          ..write('failureReason: $failureReason, ')
+          ..write('lastAttemptedAt: $lastAttemptedAt, ')
+          ..write('deadLetterCategory: $deadLetterCategory, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SmsDeadLettersTable extends SmsDeadLetters
+    with TableInfo<$SmsDeadLettersTable, SmsDeadLetter> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SmsDeadLettersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nativeQueueKeyMeta = const VerificationMeta(
+    'nativeQueueKey',
+  );
+  @override
+  late final GeneratedColumn<String> nativeQueueKey = GeneratedColumn<String>(
+    'native_queue_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _providerIdMeta = const VerificationMeta(
+    'providerId',
+  );
+  @override
+  late final GeneratedColumn<String> providerId = GeneratedColumn<String>(
+    'provider_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _senderMeta = const VerificationMeta('sender');
+  @override
+  late final GeneratedColumn<String> sender = GeneratedColumn<String>(
+    'sender',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _processingStatusMeta = const VerificationMeta(
+    'processingStatus',
+  );
+  @override
+  late final GeneratedColumn<String> processingStatus = GeneratedColumn<String>(
+    'processing_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('retrying'),
+  );
+  static const VerificationMeta _retryCountMeta = const VerificationMeta(
+    'retryCount',
+  );
+  @override
+  late final GeneratedColumn<int> retryCount = GeneratedColumn<int>(
+    'retry_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _firstReceivedAtMeta = const VerificationMeta(
+    'firstReceivedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> firstReceivedAt =
+      GeneratedColumn<DateTime>(
+        'first_received_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _lastAttemptedAtMeta = const VerificationMeta(
+    'lastAttemptedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastAttemptedAt =
+      GeneratedColumn<DateTime>(
+        'last_attempted_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _nextRetryAtMeta = const VerificationMeta(
+    'nextRetryAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> nextRetryAt = GeneratedColumn<DateTime>(
+    'next_retry_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastErrorMeta = const VerificationMeta(
+    'lastError',
+  );
+  @override
+  late final GeneratedColumn<String> lastError = GeneratedColumn<String>(
+    'last_error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _diagnosticInfoMeta = const VerificationMeta(
+    'diagnosticInfo',
+  );
+  @override
+  late final GeneratedColumn<String> diagnosticInfo = GeneratedColumn<String>(
+    'diagnostic_info',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _needsManualReviewMeta = const VerificationMeta(
+    'needsManualReview',
+  );
+  @override
+  late final GeneratedColumn<bool> needsManualReview = GeneratedColumn<bool>(
+    'needs_manual_review',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("needs_manual_review" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    nativeQueueKey,
+    providerId,
+    sender,
+    processingStatus,
+    retryCount,
+    firstReceivedAt,
+    lastAttemptedAt,
+    nextRetryAt,
+    lastError,
+    diagnosticInfo,
+    needsManualReview,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sms_dead_letters';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SmsDeadLetter> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('native_queue_key')) {
+      context.handle(
+        _nativeQueueKeyMeta,
+        nativeQueueKey.isAcceptableOrUnknown(
+          data['native_queue_key']!,
+          _nativeQueueKeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_nativeQueueKeyMeta);
+    }
+    if (data.containsKey('provider_id')) {
+      context.handle(
+        _providerIdMeta,
+        providerId.isAcceptableOrUnknown(data['provider_id']!, _providerIdMeta),
+      );
+    }
+    if (data.containsKey('sender')) {
+      context.handle(
+        _senderMeta,
+        sender.isAcceptableOrUnknown(data['sender']!, _senderMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_senderMeta);
+    }
+    if (data.containsKey('processing_status')) {
+      context.handle(
+        _processingStatusMeta,
+        processingStatus.isAcceptableOrUnknown(
+          data['processing_status']!,
+          _processingStatusMeta,
+        ),
+      );
+    }
+    if (data.containsKey('retry_count')) {
+      context.handle(
+        _retryCountMeta,
+        retryCount.isAcceptableOrUnknown(data['retry_count']!, _retryCountMeta),
+      );
+    }
+    if (data.containsKey('first_received_at')) {
+      context.handle(
+        _firstReceivedAtMeta,
+        firstReceivedAt.isAcceptableOrUnknown(
+          data['first_received_at']!,
+          _firstReceivedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_firstReceivedAtMeta);
+    }
+    if (data.containsKey('last_attempted_at')) {
+      context.handle(
+        _lastAttemptedAtMeta,
+        lastAttemptedAt.isAcceptableOrUnknown(
+          data['last_attempted_at']!,
+          _lastAttemptedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_lastAttemptedAtMeta);
+    }
+    if (data.containsKey('next_retry_at')) {
+      context.handle(
+        _nextRetryAtMeta,
+        nextRetryAt.isAcceptableOrUnknown(
+          data['next_retry_at']!,
+          _nextRetryAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_error')) {
+      context.handle(
+        _lastErrorMeta,
+        lastError.isAcceptableOrUnknown(data['last_error']!, _lastErrorMeta),
+      );
+    }
+    if (data.containsKey('diagnostic_info')) {
+      context.handle(
+        _diagnosticInfoMeta,
+        diagnosticInfo.isAcceptableOrUnknown(
+          data['diagnostic_info']!,
+          _diagnosticInfoMeta,
+        ),
+      );
+    }
+    if (data.containsKey('needs_manual_review')) {
+      context.handle(
+        _needsManualReviewMeta,
+        needsManualReview.isAcceptableOrUnknown(
+          data['needs_manual_review']!,
+          _needsManualReviewMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SmsDeadLetter map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SmsDeadLetter(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      nativeQueueKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}native_queue_key'],
+      )!,
+      providerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider_id'],
+      ),
+      sender: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sender'],
+      )!,
+      processingStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}processing_status'],
+      )!,
+      retryCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}retry_count'],
+      )!,
+      firstReceivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}first_received_at'],
+      )!,
+      lastAttemptedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_attempted_at'],
+      )!,
+      nextRetryAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}next_retry_at'],
+      ),
+      lastError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_error'],
+      ),
+      diagnosticInfo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}diagnostic_info'],
+      ),
+      needsManualReview: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}needs_manual_review'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $SmsDeadLettersTable createAlias(String alias) {
+    return $SmsDeadLettersTable(attachedDatabase, alias);
+  }
+}
+
+class SmsDeadLetter extends DataClass implements Insertable<SmsDeadLetter> {
+  final String id;
+  final String nativeQueueKey;
+  final String? providerId;
+  final String sender;
+  final String processingStatus;
+  final int retryCount;
+  final DateTime firstReceivedAt;
+  final DateTime lastAttemptedAt;
+  final DateTime? nextRetryAt;
+  final String? lastError;
+  final String? diagnosticInfo;
+  final bool needsManualReview;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  const SmsDeadLetter({
+    required this.id,
+    required this.nativeQueueKey,
+    this.providerId,
+    required this.sender,
+    required this.processingStatus,
+    required this.retryCount,
+    required this.firstReceivedAt,
+    required this.lastAttemptedAt,
+    this.nextRetryAt,
+    this.lastError,
+    this.diagnosticInfo,
+    required this.needsManualReview,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['native_queue_key'] = Variable<String>(nativeQueueKey);
+    if (!nullToAbsent || providerId != null) {
+      map['provider_id'] = Variable<String>(providerId);
+    }
+    map['sender'] = Variable<String>(sender);
+    map['processing_status'] = Variable<String>(processingStatus);
+    map['retry_count'] = Variable<int>(retryCount);
+    map['first_received_at'] = Variable<DateTime>(firstReceivedAt);
+    map['last_attempted_at'] = Variable<DateTime>(lastAttemptedAt);
+    if (!nullToAbsent || nextRetryAt != null) {
+      map['next_retry_at'] = Variable<DateTime>(nextRetryAt);
+    }
+    if (!nullToAbsent || lastError != null) {
+      map['last_error'] = Variable<String>(lastError);
+    }
+    if (!nullToAbsent || diagnosticInfo != null) {
+      map['diagnostic_info'] = Variable<String>(diagnosticInfo);
+    }
+    map['needs_manual_review'] = Variable<bool>(needsManualReview);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  SmsDeadLettersCompanion toCompanion(bool nullToAbsent) {
+    return SmsDeadLettersCompanion(
+      id: Value(id),
+      nativeQueueKey: Value(nativeQueueKey),
+      providerId: providerId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(providerId),
+      sender: Value(sender),
+      processingStatus: Value(processingStatus),
+      retryCount: Value(retryCount),
+      firstReceivedAt: Value(firstReceivedAt),
+      lastAttemptedAt: Value(lastAttemptedAt),
+      nextRetryAt: nextRetryAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextRetryAt),
+      lastError: lastError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastError),
+      diagnosticInfo: diagnosticInfo == null && nullToAbsent
+          ? const Value.absent()
+          : Value(diagnosticInfo),
+      needsManualReview: Value(needsManualReview),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory SmsDeadLetter.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SmsDeadLetter(
+      id: serializer.fromJson<String>(json['id']),
+      nativeQueueKey: serializer.fromJson<String>(json['nativeQueueKey']),
+      providerId: serializer.fromJson<String?>(json['providerId']),
+      sender: serializer.fromJson<String>(json['sender']),
+      processingStatus: serializer.fromJson<String>(json['processingStatus']),
+      retryCount: serializer.fromJson<int>(json['retryCount']),
+      firstReceivedAt: serializer.fromJson<DateTime>(json['firstReceivedAt']),
+      lastAttemptedAt: serializer.fromJson<DateTime>(json['lastAttemptedAt']),
+      nextRetryAt: serializer.fromJson<DateTime?>(json['nextRetryAt']),
+      lastError: serializer.fromJson<String?>(json['lastError']),
+      diagnosticInfo: serializer.fromJson<String?>(json['diagnosticInfo']),
+      needsManualReview: serializer.fromJson<bool>(json['needsManualReview']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'nativeQueueKey': serializer.toJson<String>(nativeQueueKey),
+      'providerId': serializer.toJson<String?>(providerId),
+      'sender': serializer.toJson<String>(sender),
+      'processingStatus': serializer.toJson<String>(processingStatus),
+      'retryCount': serializer.toJson<int>(retryCount),
+      'firstReceivedAt': serializer.toJson<DateTime>(firstReceivedAt),
+      'lastAttemptedAt': serializer.toJson<DateTime>(lastAttemptedAt),
+      'nextRetryAt': serializer.toJson<DateTime?>(nextRetryAt),
+      'lastError': serializer.toJson<String?>(lastError),
+      'diagnosticInfo': serializer.toJson<String?>(diagnosticInfo),
+      'needsManualReview': serializer.toJson<bool>(needsManualReview),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  SmsDeadLetter copyWith({
+    String? id,
+    String? nativeQueueKey,
+    Value<String?> providerId = const Value.absent(),
+    String? sender,
+    String? processingStatus,
+    int? retryCount,
+    DateTime? firstReceivedAt,
+    DateTime? lastAttemptedAt,
+    Value<DateTime?> nextRetryAt = const Value.absent(),
+    Value<String?> lastError = const Value.absent(),
+    Value<String?> diagnosticInfo = const Value.absent(),
+    bool? needsManualReview,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+  }) => SmsDeadLetter(
+    id: id ?? this.id,
+    nativeQueueKey: nativeQueueKey ?? this.nativeQueueKey,
+    providerId: providerId.present ? providerId.value : this.providerId,
+    sender: sender ?? this.sender,
+    processingStatus: processingStatus ?? this.processingStatus,
+    retryCount: retryCount ?? this.retryCount,
+    firstReceivedAt: firstReceivedAt ?? this.firstReceivedAt,
+    lastAttemptedAt: lastAttemptedAt ?? this.lastAttemptedAt,
+    nextRetryAt: nextRetryAt.present ? nextRetryAt.value : this.nextRetryAt,
+    lastError: lastError.present ? lastError.value : this.lastError,
+    diagnosticInfo: diagnosticInfo.present
+        ? diagnosticInfo.value
+        : this.diagnosticInfo,
+    needsManualReview: needsManualReview ?? this.needsManualReview,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  SmsDeadLetter copyWithCompanion(SmsDeadLettersCompanion data) {
+    return SmsDeadLetter(
+      id: data.id.present ? data.id.value : this.id,
+      nativeQueueKey: data.nativeQueueKey.present
+          ? data.nativeQueueKey.value
+          : this.nativeQueueKey,
+      providerId: data.providerId.present
+          ? data.providerId.value
+          : this.providerId,
+      sender: data.sender.present ? data.sender.value : this.sender,
+      processingStatus: data.processingStatus.present
+          ? data.processingStatus.value
+          : this.processingStatus,
+      retryCount: data.retryCount.present
+          ? data.retryCount.value
+          : this.retryCount,
+      firstReceivedAt: data.firstReceivedAt.present
+          ? data.firstReceivedAt.value
+          : this.firstReceivedAt,
+      lastAttemptedAt: data.lastAttemptedAt.present
+          ? data.lastAttemptedAt.value
+          : this.lastAttemptedAt,
+      nextRetryAt: data.nextRetryAt.present
+          ? data.nextRetryAt.value
+          : this.nextRetryAt,
+      lastError: data.lastError.present ? data.lastError.value : this.lastError,
+      diagnosticInfo: data.diagnosticInfo.present
+          ? data.diagnosticInfo.value
+          : this.diagnosticInfo,
+      needsManualReview: data.needsManualReview.present
+          ? data.needsManualReview.value
+          : this.needsManualReview,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SmsDeadLetter(')
+          ..write('id: $id, ')
+          ..write('nativeQueueKey: $nativeQueueKey, ')
+          ..write('providerId: $providerId, ')
+          ..write('sender: $sender, ')
+          ..write('processingStatus: $processingStatus, ')
+          ..write('retryCount: $retryCount, ')
+          ..write('firstReceivedAt: $firstReceivedAt, ')
+          ..write('lastAttemptedAt: $lastAttemptedAt, ')
+          ..write('nextRetryAt: $nextRetryAt, ')
+          ..write('lastError: $lastError, ')
+          ..write('diagnosticInfo: $diagnosticInfo, ')
+          ..write('needsManualReview: $needsManualReview, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    nativeQueueKey,
+    providerId,
+    sender,
+    processingStatus,
+    retryCount,
+    firstReceivedAt,
+    lastAttemptedAt,
+    nextRetryAt,
+    lastError,
+    diagnosticInfo,
+    needsManualReview,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SmsDeadLetter &&
+          other.id == this.id &&
+          other.nativeQueueKey == this.nativeQueueKey &&
+          other.providerId == this.providerId &&
+          other.sender == this.sender &&
+          other.processingStatus == this.processingStatus &&
+          other.retryCount == this.retryCount &&
+          other.firstReceivedAt == this.firstReceivedAt &&
+          other.lastAttemptedAt == this.lastAttemptedAt &&
+          other.nextRetryAt == this.nextRetryAt &&
+          other.lastError == this.lastError &&
+          other.diagnosticInfo == this.diagnosticInfo &&
+          other.needsManualReview == this.needsManualReview &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class SmsDeadLettersCompanion extends UpdateCompanion<SmsDeadLetter> {
+  final Value<String> id;
+  final Value<String> nativeQueueKey;
+  final Value<String?> providerId;
+  final Value<String> sender;
+  final Value<String> processingStatus;
+  final Value<int> retryCount;
+  final Value<DateTime> firstReceivedAt;
+  final Value<DateTime> lastAttemptedAt;
+  final Value<DateTime?> nextRetryAt;
+  final Value<String?> lastError;
+  final Value<String?> diagnosticInfo;
+  final Value<bool> needsManualReview;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const SmsDeadLettersCompanion({
+    this.id = const Value.absent(),
+    this.nativeQueueKey = const Value.absent(),
+    this.providerId = const Value.absent(),
+    this.sender = const Value.absent(),
+    this.processingStatus = const Value.absent(),
+    this.retryCount = const Value.absent(),
+    this.firstReceivedAt = const Value.absent(),
+    this.lastAttemptedAt = const Value.absent(),
+    this.nextRetryAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.diagnosticInfo = const Value.absent(),
+    this.needsManualReview = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SmsDeadLettersCompanion.insert({
+    required String id,
+    required String nativeQueueKey,
+    this.providerId = const Value.absent(),
+    required String sender,
+    this.processingStatus = const Value.absent(),
+    this.retryCount = const Value.absent(),
+    required DateTime firstReceivedAt,
+    required DateTime lastAttemptedAt,
+    this.nextRetryAt = const Value.absent(),
+    this.lastError = const Value.absent(),
+    this.diagnosticInfo = const Value.absent(),
+    this.needsManualReview = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       nativeQueueKey = Value(nativeQueueKey),
+       sender = Value(sender),
+       firstReceivedAt = Value(firstReceivedAt),
+       lastAttemptedAt = Value(lastAttemptedAt);
+  static Insertable<SmsDeadLetter> custom({
+    Expression<String>? id,
+    Expression<String>? nativeQueueKey,
+    Expression<String>? providerId,
+    Expression<String>? sender,
+    Expression<String>? processingStatus,
+    Expression<int>? retryCount,
+    Expression<DateTime>? firstReceivedAt,
+    Expression<DateTime>? lastAttemptedAt,
+    Expression<DateTime>? nextRetryAt,
+    Expression<String>? lastError,
+    Expression<String>? diagnosticInfo,
+    Expression<bool>? needsManualReview,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (nativeQueueKey != null) 'native_queue_key': nativeQueueKey,
+      if (providerId != null) 'provider_id': providerId,
+      if (sender != null) 'sender': sender,
+      if (processingStatus != null) 'processing_status': processingStatus,
+      if (retryCount != null) 'retry_count': retryCount,
+      if (firstReceivedAt != null) 'first_received_at': firstReceivedAt,
+      if (lastAttemptedAt != null) 'last_attempted_at': lastAttemptedAt,
+      if (nextRetryAt != null) 'next_retry_at': nextRetryAt,
+      if (lastError != null) 'last_error': lastError,
+      if (diagnosticInfo != null) 'diagnostic_info': diagnosticInfo,
+      if (needsManualReview != null) 'needs_manual_review': needsManualReview,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SmsDeadLettersCompanion copyWith({
+    Value<String>? id,
+    Value<String>? nativeQueueKey,
+    Value<String?>? providerId,
+    Value<String>? sender,
+    Value<String>? processingStatus,
+    Value<int>? retryCount,
+    Value<DateTime>? firstReceivedAt,
+    Value<DateTime>? lastAttemptedAt,
+    Value<DateTime?>? nextRetryAt,
+    Value<String?>? lastError,
+    Value<String?>? diagnosticInfo,
+    Value<bool>? needsManualReview,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return SmsDeadLettersCompanion(
+      id: id ?? this.id,
+      nativeQueueKey: nativeQueueKey ?? this.nativeQueueKey,
+      providerId: providerId ?? this.providerId,
+      sender: sender ?? this.sender,
+      processingStatus: processingStatus ?? this.processingStatus,
+      retryCount: retryCount ?? this.retryCount,
+      firstReceivedAt: firstReceivedAt ?? this.firstReceivedAt,
+      lastAttemptedAt: lastAttemptedAt ?? this.lastAttemptedAt,
+      nextRetryAt: nextRetryAt ?? this.nextRetryAt,
+      lastError: lastError ?? this.lastError,
+      diagnosticInfo: diagnosticInfo ?? this.diagnosticInfo,
+      needsManualReview: needsManualReview ?? this.needsManualReview,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (nativeQueueKey.present) {
+      map['native_queue_key'] = Variable<String>(nativeQueueKey.value);
+    }
+    if (providerId.present) {
+      map['provider_id'] = Variable<String>(providerId.value);
+    }
+    if (sender.present) {
+      map['sender'] = Variable<String>(sender.value);
+    }
+    if (processingStatus.present) {
+      map['processing_status'] = Variable<String>(processingStatus.value);
+    }
+    if (retryCount.present) {
+      map['retry_count'] = Variable<int>(retryCount.value);
+    }
+    if (firstReceivedAt.present) {
+      map['first_received_at'] = Variable<DateTime>(firstReceivedAt.value);
+    }
+    if (lastAttemptedAt.present) {
+      map['last_attempted_at'] = Variable<DateTime>(lastAttemptedAt.value);
+    }
+    if (nextRetryAt.present) {
+      map['next_retry_at'] = Variable<DateTime>(nextRetryAt.value);
+    }
+    if (lastError.present) {
+      map['last_error'] = Variable<String>(lastError.value);
+    }
+    if (diagnosticInfo.present) {
+      map['diagnostic_info'] = Variable<String>(diagnosticInfo.value);
+    }
+    if (needsManualReview.present) {
+      map['needs_manual_review'] = Variable<bool>(needsManualReview.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SmsDeadLettersCompanion(')
+          ..write('id: $id, ')
+          ..write('nativeQueueKey: $nativeQueueKey, ')
+          ..write('providerId: $providerId, ')
+          ..write('sender: $sender, ')
+          ..write('processingStatus: $processingStatus, ')
+          ..write('retryCount: $retryCount, ')
+          ..write('firstReceivedAt: $firstReceivedAt, ')
+          ..write('lastAttemptedAt: $lastAttemptedAt, ')
+          ..write('nextRetryAt: $nextRetryAt, ')
+          ..write('lastError: $lastError, ')
+          ..write('diagnosticInfo: $diagnosticInfo, ')
+          ..write('needsManualReview: $needsManualReview, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $OwnAccountTransfersTable extends OwnAccountTransfers
+    with TableInfo<$OwnAccountTransfersTable, OwnAccountTransfer> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OwnAccountTransfersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _sourceAccountMeta = const VerificationMeta(
+    'sourceAccount',
+  );
+  @override
+  late final GeneratedColumn<String> sourceAccount = GeneratedColumn<String>(
+    'source_account',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _destinationAccountMeta =
+      const VerificationMeta('destinationAccount');
+  @override
+  late final GeneratedColumn<String> destinationAccount =
+      GeneratedColumn<String>(
+        'destination_account',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _amountMinorMeta = const VerificationMeta(
+    'amountMinor',
+  );
+  @override
+  late final GeneratedColumn<int> amountMinor = GeneratedColumn<int>(
+    'amount_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _feeMinorMeta = const VerificationMeta(
+    'feeMinor',
+  );
+  @override
+  late final GeneratedColumn<int> feeMinor = GeneratedColumn<int>(
+    'fee_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _transferDateMeta = const VerificationMeta(
+    'transferDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> transferDate = GeneratedColumn<DateTime>(
+    'transfer_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _referenceMeta = const VerificationMeta(
+    'reference',
+  );
+  @override
+  late final GeneratedColumn<String> reference = GeneratedColumn<String>(
+    'reference',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('confirmed'),
+  );
+  static const VerificationMeta _dedupKeyMeta = const VerificationMeta(
+    'dedupKey',
+  );
+  @override
+  late final GeneratedColumn<String> dedupKey = GeneratedColumn<String>(
+    'dedup_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _feeExpenseIdMeta = const VerificationMeta(
+    'feeExpenseId',
+  );
+  @override
+  late final GeneratedColumn<int> feeExpenseId = GeneratedColumn<int>(
+    'fee_expense_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    sourceAccount,
+    destinationAccount,
+    amountMinor,
+    feeMinor,
+    transferDate,
+    reference,
+    status,
+    dedupKey,
+    feeExpenseId,
+    notes,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'own_account_transfers';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OwnAccountTransfer> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('source_account')) {
+      context.handle(
+        _sourceAccountMeta,
+        sourceAccount.isAcceptableOrUnknown(
+          data['source_account']!,
+          _sourceAccountMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceAccountMeta);
+    }
+    if (data.containsKey('destination_account')) {
+      context.handle(
+        _destinationAccountMeta,
+        destinationAccount.isAcceptableOrUnknown(
+          data['destination_account']!,
+          _destinationAccountMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_destinationAccountMeta);
+    }
+    if (data.containsKey('amount_minor')) {
+      context.handle(
+        _amountMinorMeta,
+        amountMinor.isAcceptableOrUnknown(
+          data['amount_minor']!,
+          _amountMinorMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMinorMeta);
+    }
+    if (data.containsKey('fee_minor')) {
+      context.handle(
+        _feeMinorMeta,
+        feeMinor.isAcceptableOrUnknown(data['fee_minor']!, _feeMinorMeta),
+      );
+    }
+    if (data.containsKey('transfer_date')) {
+      context.handle(
+        _transferDateMeta,
+        transferDate.isAcceptableOrUnknown(
+          data['transfer_date']!,
+          _transferDateMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_transferDateMeta);
+    }
+    if (data.containsKey('reference')) {
+      context.handle(
+        _referenceMeta,
+        reference.isAcceptableOrUnknown(data['reference']!, _referenceMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('dedup_key')) {
+      context.handle(
+        _dedupKeyMeta,
+        dedupKey.isAcceptableOrUnknown(data['dedup_key']!, _dedupKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dedupKeyMeta);
+    }
+    if (data.containsKey('fee_expense_id')) {
+      context.handle(
+        _feeExpenseIdMeta,
+        feeExpenseId.isAcceptableOrUnknown(
+          data['fee_expense_id']!,
+          _feeExpenseIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OwnAccountTransfer map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OwnAccountTransfer(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      sourceAccount: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_account'],
+      )!,
+      destinationAccount: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}destination_account'],
+      )!,
+      amountMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount_minor'],
+      )!,
+      feeMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fee_minor'],
+      )!,
+      transferDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}transfer_date'],
+      )!,
+      reference: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reference'],
+      ),
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      dedupKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dedup_key'],
+      )!,
+      feeExpenseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fee_expense_id'],
+      ),
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      ),
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $OwnAccountTransfersTable createAlias(String alias) {
+    return $OwnAccountTransfersTable(attachedDatabase, alias);
+  }
+}
+
+class OwnAccountTransfer extends DataClass
+    implements Insertable<OwnAccountTransfer> {
+  final int id;
+  final String sourceAccount;
+  final String destinationAccount;
+  final int amountMinor;
+  final int feeMinor;
+  final DateTime transferDate;
+  final String? reference;
+  final String status;
+  final String dedupKey;
+  final int? feeExpenseId;
+  final String? notes;
+  final DateTime createdAt;
+  const OwnAccountTransfer({
+    required this.id,
+    required this.sourceAccount,
+    required this.destinationAccount,
+    required this.amountMinor,
+    required this.feeMinor,
+    required this.transferDate,
+    this.reference,
+    required this.status,
+    required this.dedupKey,
+    this.feeExpenseId,
+    this.notes,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['source_account'] = Variable<String>(sourceAccount);
+    map['destination_account'] = Variable<String>(destinationAccount);
+    map['amount_minor'] = Variable<int>(amountMinor);
+    map['fee_minor'] = Variable<int>(feeMinor);
+    map['transfer_date'] = Variable<DateTime>(transferDate);
+    if (!nullToAbsent || reference != null) {
+      map['reference'] = Variable<String>(reference);
+    }
+    map['status'] = Variable<String>(status);
+    map['dedup_key'] = Variable<String>(dedupKey);
+    if (!nullToAbsent || feeExpenseId != null) {
+      map['fee_expense_id'] = Variable<int>(feeExpenseId);
+    }
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  OwnAccountTransfersCompanion toCompanion(bool nullToAbsent) {
+    return OwnAccountTransfersCompanion(
+      id: Value(id),
+      sourceAccount: Value(sourceAccount),
+      destinationAccount: Value(destinationAccount),
+      amountMinor: Value(amountMinor),
+      feeMinor: Value(feeMinor),
+      transferDate: Value(transferDate),
+      reference: reference == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reference),
+      status: Value(status),
+      dedupKey: Value(dedupKey),
+      feeExpenseId: feeExpenseId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(feeExpenseId),
+      notes: notes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notes),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory OwnAccountTransfer.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OwnAccountTransfer(
+      id: serializer.fromJson<int>(json['id']),
+      sourceAccount: serializer.fromJson<String>(json['sourceAccount']),
+      destinationAccount: serializer.fromJson<String>(
+        json['destinationAccount'],
+      ),
+      amountMinor: serializer.fromJson<int>(json['amountMinor']),
+      feeMinor: serializer.fromJson<int>(json['feeMinor']),
+      transferDate: serializer.fromJson<DateTime>(json['transferDate']),
+      reference: serializer.fromJson<String?>(json['reference']),
+      status: serializer.fromJson<String>(json['status']),
+      dedupKey: serializer.fromJson<String>(json['dedupKey']),
+      feeExpenseId: serializer.fromJson<int?>(json['feeExpenseId']),
+      notes: serializer.fromJson<String?>(json['notes']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'sourceAccount': serializer.toJson<String>(sourceAccount),
+      'destinationAccount': serializer.toJson<String>(destinationAccount),
+      'amountMinor': serializer.toJson<int>(amountMinor),
+      'feeMinor': serializer.toJson<int>(feeMinor),
+      'transferDate': serializer.toJson<DateTime>(transferDate),
+      'reference': serializer.toJson<String?>(reference),
+      'status': serializer.toJson<String>(status),
+      'dedupKey': serializer.toJson<String>(dedupKey),
+      'feeExpenseId': serializer.toJson<int?>(feeExpenseId),
+      'notes': serializer.toJson<String?>(notes),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  OwnAccountTransfer copyWith({
+    int? id,
+    String? sourceAccount,
+    String? destinationAccount,
+    int? amountMinor,
+    int? feeMinor,
+    DateTime? transferDate,
+    Value<String?> reference = const Value.absent(),
+    String? status,
+    String? dedupKey,
+    Value<int?> feeExpenseId = const Value.absent(),
+    Value<String?> notes = const Value.absent(),
+    DateTime? createdAt,
+  }) => OwnAccountTransfer(
+    id: id ?? this.id,
+    sourceAccount: sourceAccount ?? this.sourceAccount,
+    destinationAccount: destinationAccount ?? this.destinationAccount,
+    amountMinor: amountMinor ?? this.amountMinor,
+    feeMinor: feeMinor ?? this.feeMinor,
+    transferDate: transferDate ?? this.transferDate,
+    reference: reference.present ? reference.value : this.reference,
+    status: status ?? this.status,
+    dedupKey: dedupKey ?? this.dedupKey,
+    feeExpenseId: feeExpenseId.present ? feeExpenseId.value : this.feeExpenseId,
+    notes: notes.present ? notes.value : this.notes,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  OwnAccountTransfer copyWithCompanion(OwnAccountTransfersCompanion data) {
+    return OwnAccountTransfer(
+      id: data.id.present ? data.id.value : this.id,
+      sourceAccount: data.sourceAccount.present
+          ? data.sourceAccount.value
+          : this.sourceAccount,
+      destinationAccount: data.destinationAccount.present
+          ? data.destinationAccount.value
+          : this.destinationAccount,
+      amountMinor: data.amountMinor.present
+          ? data.amountMinor.value
+          : this.amountMinor,
+      feeMinor: data.feeMinor.present ? data.feeMinor.value : this.feeMinor,
+      transferDate: data.transferDate.present
+          ? data.transferDate.value
+          : this.transferDate,
+      reference: data.reference.present ? data.reference.value : this.reference,
+      status: data.status.present ? data.status.value : this.status,
+      dedupKey: data.dedupKey.present ? data.dedupKey.value : this.dedupKey,
+      feeExpenseId: data.feeExpenseId.present
+          ? data.feeExpenseId.value
+          : this.feeExpenseId,
+      notes: data.notes.present ? data.notes.value : this.notes,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OwnAccountTransfer(')
+          ..write('id: $id, ')
+          ..write('sourceAccount: $sourceAccount, ')
+          ..write('destinationAccount: $destinationAccount, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('feeMinor: $feeMinor, ')
+          ..write('transferDate: $transferDate, ')
+          ..write('reference: $reference, ')
+          ..write('status: $status, ')
+          ..write('dedupKey: $dedupKey, ')
+          ..write('feeExpenseId: $feeExpenseId, ')
+          ..write('notes: $notes, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    sourceAccount,
+    destinationAccount,
+    amountMinor,
+    feeMinor,
+    transferDate,
+    reference,
+    status,
+    dedupKey,
+    feeExpenseId,
+    notes,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OwnAccountTransfer &&
+          other.id == this.id &&
+          other.sourceAccount == this.sourceAccount &&
+          other.destinationAccount == this.destinationAccount &&
+          other.amountMinor == this.amountMinor &&
+          other.feeMinor == this.feeMinor &&
+          other.transferDate == this.transferDate &&
+          other.reference == this.reference &&
+          other.status == this.status &&
+          other.dedupKey == this.dedupKey &&
+          other.feeExpenseId == this.feeExpenseId &&
+          other.notes == this.notes &&
+          other.createdAt == this.createdAt);
+}
+
+class OwnAccountTransfersCompanion extends UpdateCompanion<OwnAccountTransfer> {
+  final Value<int> id;
+  final Value<String> sourceAccount;
+  final Value<String> destinationAccount;
+  final Value<int> amountMinor;
+  final Value<int> feeMinor;
+  final Value<DateTime> transferDate;
+  final Value<String?> reference;
+  final Value<String> status;
+  final Value<String> dedupKey;
+  final Value<int?> feeExpenseId;
+  final Value<String?> notes;
+  final Value<DateTime> createdAt;
+  const OwnAccountTransfersCompanion({
+    this.id = const Value.absent(),
+    this.sourceAccount = const Value.absent(),
+    this.destinationAccount = const Value.absent(),
+    this.amountMinor = const Value.absent(),
+    this.feeMinor = const Value.absent(),
+    this.transferDate = const Value.absent(),
+    this.reference = const Value.absent(),
+    this.status = const Value.absent(),
+    this.dedupKey = const Value.absent(),
+    this.feeExpenseId = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  OwnAccountTransfersCompanion.insert({
+    this.id = const Value.absent(),
+    required String sourceAccount,
+    required String destinationAccount,
+    required int amountMinor,
+    this.feeMinor = const Value.absent(),
+    required DateTime transferDate,
+    this.reference = const Value.absent(),
+    this.status = const Value.absent(),
+    required String dedupKey,
+    this.feeExpenseId = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  }) : sourceAccount = Value(sourceAccount),
+       destinationAccount = Value(destinationAccount),
+       amountMinor = Value(amountMinor),
+       transferDate = Value(transferDate),
+       dedupKey = Value(dedupKey);
+  static Insertable<OwnAccountTransfer> custom({
+    Expression<int>? id,
+    Expression<String>? sourceAccount,
+    Expression<String>? destinationAccount,
+    Expression<int>? amountMinor,
+    Expression<int>? feeMinor,
+    Expression<DateTime>? transferDate,
+    Expression<String>? reference,
+    Expression<String>? status,
+    Expression<String>? dedupKey,
+    Expression<int>? feeExpenseId,
+    Expression<String>? notes,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (sourceAccount != null) 'source_account': sourceAccount,
+      if (destinationAccount != null) 'destination_account': destinationAccount,
+      if (amountMinor != null) 'amount_minor': amountMinor,
+      if (feeMinor != null) 'fee_minor': feeMinor,
+      if (transferDate != null) 'transfer_date': transferDate,
+      if (reference != null) 'reference': reference,
+      if (status != null) 'status': status,
+      if (dedupKey != null) 'dedup_key': dedupKey,
+      if (feeExpenseId != null) 'fee_expense_id': feeExpenseId,
+      if (notes != null) 'notes': notes,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  OwnAccountTransfersCompanion copyWith({
+    Value<int>? id,
+    Value<String>? sourceAccount,
+    Value<String>? destinationAccount,
+    Value<int>? amountMinor,
+    Value<int>? feeMinor,
+    Value<DateTime>? transferDate,
+    Value<String?>? reference,
+    Value<String>? status,
+    Value<String>? dedupKey,
+    Value<int?>? feeExpenseId,
+    Value<String?>? notes,
+    Value<DateTime>? createdAt,
+  }) {
+    return OwnAccountTransfersCompanion(
+      id: id ?? this.id,
+      sourceAccount: sourceAccount ?? this.sourceAccount,
+      destinationAccount: destinationAccount ?? this.destinationAccount,
+      amountMinor: amountMinor ?? this.amountMinor,
+      feeMinor: feeMinor ?? this.feeMinor,
+      transferDate: transferDate ?? this.transferDate,
+      reference: reference ?? this.reference,
+      status: status ?? this.status,
+      dedupKey: dedupKey ?? this.dedupKey,
+      feeExpenseId: feeExpenseId ?? this.feeExpenseId,
+      notes: notes ?? this.notes,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (sourceAccount.present) {
+      map['source_account'] = Variable<String>(sourceAccount.value);
+    }
+    if (destinationAccount.present) {
+      map['destination_account'] = Variable<String>(destinationAccount.value);
+    }
+    if (amountMinor.present) {
+      map['amount_minor'] = Variable<int>(amountMinor.value);
+    }
+    if (feeMinor.present) {
+      map['fee_minor'] = Variable<int>(feeMinor.value);
+    }
+    if (transferDate.present) {
+      map['transfer_date'] = Variable<DateTime>(transferDate.value);
+    }
+    if (reference.present) {
+      map['reference'] = Variable<String>(reference.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (dedupKey.present) {
+      map['dedup_key'] = Variable<String>(dedupKey.value);
+    }
+    if (feeExpenseId.present) {
+      map['fee_expense_id'] = Variable<int>(feeExpenseId.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OwnAccountTransfersCompanion(')
+          ..write('id: $id, ')
+          ..write('sourceAccount: $sourceAccount, ')
+          ..write('destinationAccount: $destinationAccount, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('feeMinor: $feeMinor, ')
+          ..write('transferDate: $transferDate, ')
+          ..write('reference: $reference, ')
+          ..write('status: $status, ')
+          ..write('dedupKey: $dedupKey, ')
+          ..write('feeExpenseId: $feeExpenseId, ')
+          ..write('notes: $notes, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $TransactionAdjustmentsTable extends TransactionAdjustments
+    with TableInfo<$TransactionAdjustmentsTable, TransactionAdjustment> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TransactionAdjustmentsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _adjustmentTypeMeta = const VerificationMeta(
+    'adjustmentType',
+  );
+  @override
+  late final GeneratedColumn<String> adjustmentType = GeneratedColumn<String>(
+    'adjustment_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _originalLedgerTypeMeta =
+      const VerificationMeta('originalLedgerType');
+  @override
+  late final GeneratedColumn<String> originalLedgerType =
+      GeneratedColumn<String>(
+        'original_ledger_type',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _originalLedgerIdMeta = const VerificationMeta(
+    'originalLedgerId',
+  );
+  @override
+  late final GeneratedColumn<int> originalLedgerId = GeneratedColumn<int>(
+    'original_ledger_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _originalAmountMinorMeta =
+      const VerificationMeta('originalAmountMinor');
+  @override
+  late final GeneratedColumn<int> originalAmountMinor = GeneratedColumn<int>(
+    'original_amount_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _adjustedAmountMinorMeta =
+      const VerificationMeta('adjustedAmountMinor');
+  @override
+  late final GeneratedColumn<int> adjustedAmountMinor = GeneratedColumn<int>(
+    'adjusted_amount_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _remainingAmountMinorMeta =
+      const VerificationMeta('remainingAmountMinor');
+  @override
+  late final GeneratedColumn<int> remainingAmountMinor = GeneratedColumn<int>(
+    'remaining_amount_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _referenceMeta = const VerificationMeta(
+    'reference',
+  );
+  @override
+  late final GeneratedColumn<String> reference = GeneratedColumn<String>(
+    'reference',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _adjustmentDateMeta = const VerificationMeta(
+    'adjustmentDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> adjustmentDate =
+      GeneratedColumn<DateTime>(
+        'adjustment_date',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('confirmed'),
+  );
+  static const VerificationMeta _dedupKeyMeta = const VerificationMeta(
+    'dedupKey',
+  );
+  @override
+  late final GeneratedColumn<String> dedupKey = GeneratedColumn<String>(
+    'dedup_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    adjustmentType,
+    originalLedgerType,
+    originalLedgerId,
+    originalAmountMinor,
+    adjustedAmountMinor,
+    remainingAmountMinor,
+    reference,
+    adjustmentDate,
+    status,
+    dedupKey,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'transaction_adjustments';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TransactionAdjustment> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('adjustment_type')) {
+      context.handle(
+        _adjustmentTypeMeta,
+        adjustmentType.isAcceptableOrUnknown(
+          data['adjustment_type']!,
+          _adjustmentTypeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_adjustmentTypeMeta);
+    }
+    if (data.containsKey('original_ledger_type')) {
+      context.handle(
+        _originalLedgerTypeMeta,
+        originalLedgerType.isAcceptableOrUnknown(
+          data['original_ledger_type']!,
+          _originalLedgerTypeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_originalLedgerTypeMeta);
+    }
+    if (data.containsKey('original_ledger_id')) {
+      context.handle(
+        _originalLedgerIdMeta,
+        originalLedgerId.isAcceptableOrUnknown(
+          data['original_ledger_id']!,
+          _originalLedgerIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_originalLedgerIdMeta);
+    }
+    if (data.containsKey('original_amount_minor')) {
+      context.handle(
+        _originalAmountMinorMeta,
+        originalAmountMinor.isAcceptableOrUnknown(
+          data['original_amount_minor']!,
+          _originalAmountMinorMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_originalAmountMinorMeta);
+    }
+    if (data.containsKey('adjusted_amount_minor')) {
+      context.handle(
+        _adjustedAmountMinorMeta,
+        adjustedAmountMinor.isAcceptableOrUnknown(
+          data['adjusted_amount_minor']!,
+          _adjustedAmountMinorMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_adjustedAmountMinorMeta);
+    }
+    if (data.containsKey('remaining_amount_minor')) {
+      context.handle(
+        _remainingAmountMinorMeta,
+        remainingAmountMinor.isAcceptableOrUnknown(
+          data['remaining_amount_minor']!,
+          _remainingAmountMinorMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_remainingAmountMinorMeta);
+    }
+    if (data.containsKey('reference')) {
+      context.handle(
+        _referenceMeta,
+        reference.isAcceptableOrUnknown(data['reference']!, _referenceMeta),
+      );
+    }
+    if (data.containsKey('adjustment_date')) {
+      context.handle(
+        _adjustmentDateMeta,
+        adjustmentDate.isAcceptableOrUnknown(
+          data['adjustment_date']!,
+          _adjustmentDateMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_adjustmentDateMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('dedup_key')) {
+      context.handle(
+        _dedupKeyMeta,
+        dedupKey.isAcceptableOrUnknown(data['dedup_key']!, _dedupKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dedupKeyMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TransactionAdjustment map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TransactionAdjustment(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      adjustmentType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}adjustment_type'],
+      )!,
+      originalLedgerType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}original_ledger_type'],
+      )!,
+      originalLedgerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}original_ledger_id'],
+      )!,
+      originalAmountMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}original_amount_minor'],
+      )!,
+      adjustedAmountMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}adjusted_amount_minor'],
+      )!,
+      remainingAmountMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}remaining_amount_minor'],
+      )!,
+      reference: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reference'],
+      ),
+      adjustmentDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}adjustment_date'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      dedupKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dedup_key'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+    );
+  }
+
+  @override
+  $TransactionAdjustmentsTable createAlias(String alias) {
+    return $TransactionAdjustmentsTable(attachedDatabase, alias);
+  }
+}
+
+class TransactionAdjustment extends DataClass
+    implements Insertable<TransactionAdjustment> {
+  final int id;
+  final String adjustmentType;
+  final String originalLedgerType;
+  final int originalLedgerId;
+  final int originalAmountMinor;
+  final int adjustedAmountMinor;
+  final int remainingAmountMinor;
+  final String? reference;
+  final DateTime adjustmentDate;
+  final String status;
+  final String dedupKey;
+  final DateTime createdAt;
+  const TransactionAdjustment({
+    required this.id,
+    required this.adjustmentType,
+    required this.originalLedgerType,
+    required this.originalLedgerId,
+    required this.originalAmountMinor,
+    required this.adjustedAmountMinor,
+    required this.remainingAmountMinor,
+    this.reference,
+    required this.adjustmentDate,
+    required this.status,
+    required this.dedupKey,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['adjustment_type'] = Variable<String>(adjustmentType);
+    map['original_ledger_type'] = Variable<String>(originalLedgerType);
+    map['original_ledger_id'] = Variable<int>(originalLedgerId);
+    map['original_amount_minor'] = Variable<int>(originalAmountMinor);
+    map['adjusted_amount_minor'] = Variable<int>(adjustedAmountMinor);
+    map['remaining_amount_minor'] = Variable<int>(remainingAmountMinor);
+    if (!nullToAbsent || reference != null) {
+      map['reference'] = Variable<String>(reference);
+    }
+    map['adjustment_date'] = Variable<DateTime>(adjustmentDate);
+    map['status'] = Variable<String>(status);
+    map['dedup_key'] = Variable<String>(dedupKey);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  TransactionAdjustmentsCompanion toCompanion(bool nullToAbsent) {
+    return TransactionAdjustmentsCompanion(
+      id: Value(id),
+      adjustmentType: Value(adjustmentType),
+      originalLedgerType: Value(originalLedgerType),
+      originalLedgerId: Value(originalLedgerId),
+      originalAmountMinor: Value(originalAmountMinor),
+      adjustedAmountMinor: Value(adjustedAmountMinor),
+      remainingAmountMinor: Value(remainingAmountMinor),
+      reference: reference == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reference),
+      adjustmentDate: Value(adjustmentDate),
+      status: Value(status),
+      dedupKey: Value(dedupKey),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory TransactionAdjustment.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TransactionAdjustment(
+      id: serializer.fromJson<int>(json['id']),
+      adjustmentType: serializer.fromJson<String>(json['adjustmentType']),
+      originalLedgerType: serializer.fromJson<String>(
+        json['originalLedgerType'],
+      ),
+      originalLedgerId: serializer.fromJson<int>(json['originalLedgerId']),
+      originalAmountMinor: serializer.fromJson<int>(
+        json['originalAmountMinor'],
+      ),
+      adjustedAmountMinor: serializer.fromJson<int>(
+        json['adjustedAmountMinor'],
+      ),
+      remainingAmountMinor: serializer.fromJson<int>(
+        json['remainingAmountMinor'],
+      ),
+      reference: serializer.fromJson<String?>(json['reference']),
+      adjustmentDate: serializer.fromJson<DateTime>(json['adjustmentDate']),
+      status: serializer.fromJson<String>(json['status']),
+      dedupKey: serializer.fromJson<String>(json['dedupKey']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'adjustmentType': serializer.toJson<String>(adjustmentType),
+      'originalLedgerType': serializer.toJson<String>(originalLedgerType),
+      'originalLedgerId': serializer.toJson<int>(originalLedgerId),
+      'originalAmountMinor': serializer.toJson<int>(originalAmountMinor),
+      'adjustedAmountMinor': serializer.toJson<int>(adjustedAmountMinor),
+      'remainingAmountMinor': serializer.toJson<int>(remainingAmountMinor),
+      'reference': serializer.toJson<String?>(reference),
+      'adjustmentDate': serializer.toJson<DateTime>(adjustmentDate),
+      'status': serializer.toJson<String>(status),
+      'dedupKey': serializer.toJson<String>(dedupKey),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  TransactionAdjustment copyWith({
+    int? id,
+    String? adjustmentType,
+    String? originalLedgerType,
+    int? originalLedgerId,
+    int? originalAmountMinor,
+    int? adjustedAmountMinor,
+    int? remainingAmountMinor,
+    Value<String?> reference = const Value.absent(),
+    DateTime? adjustmentDate,
+    String? status,
+    String? dedupKey,
+    DateTime? createdAt,
+  }) => TransactionAdjustment(
+    id: id ?? this.id,
+    adjustmentType: adjustmentType ?? this.adjustmentType,
+    originalLedgerType: originalLedgerType ?? this.originalLedgerType,
+    originalLedgerId: originalLedgerId ?? this.originalLedgerId,
+    originalAmountMinor: originalAmountMinor ?? this.originalAmountMinor,
+    adjustedAmountMinor: adjustedAmountMinor ?? this.adjustedAmountMinor,
+    remainingAmountMinor: remainingAmountMinor ?? this.remainingAmountMinor,
+    reference: reference.present ? reference.value : this.reference,
+    adjustmentDate: adjustmentDate ?? this.adjustmentDate,
+    status: status ?? this.status,
+    dedupKey: dedupKey ?? this.dedupKey,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  TransactionAdjustment copyWithCompanion(
+    TransactionAdjustmentsCompanion data,
+  ) {
+    return TransactionAdjustment(
+      id: data.id.present ? data.id.value : this.id,
+      adjustmentType: data.adjustmentType.present
+          ? data.adjustmentType.value
+          : this.adjustmentType,
+      originalLedgerType: data.originalLedgerType.present
+          ? data.originalLedgerType.value
+          : this.originalLedgerType,
+      originalLedgerId: data.originalLedgerId.present
+          ? data.originalLedgerId.value
+          : this.originalLedgerId,
+      originalAmountMinor: data.originalAmountMinor.present
+          ? data.originalAmountMinor.value
+          : this.originalAmountMinor,
+      adjustedAmountMinor: data.adjustedAmountMinor.present
+          ? data.adjustedAmountMinor.value
+          : this.adjustedAmountMinor,
+      remainingAmountMinor: data.remainingAmountMinor.present
+          ? data.remainingAmountMinor.value
+          : this.remainingAmountMinor,
+      reference: data.reference.present ? data.reference.value : this.reference,
+      adjustmentDate: data.adjustmentDate.present
+          ? data.adjustmentDate.value
+          : this.adjustmentDate,
+      status: data.status.present ? data.status.value : this.status,
+      dedupKey: data.dedupKey.present ? data.dedupKey.value : this.dedupKey,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TransactionAdjustment(')
+          ..write('id: $id, ')
+          ..write('adjustmentType: $adjustmentType, ')
+          ..write('originalLedgerType: $originalLedgerType, ')
+          ..write('originalLedgerId: $originalLedgerId, ')
+          ..write('originalAmountMinor: $originalAmountMinor, ')
+          ..write('adjustedAmountMinor: $adjustedAmountMinor, ')
+          ..write('remainingAmountMinor: $remainingAmountMinor, ')
+          ..write('reference: $reference, ')
+          ..write('adjustmentDate: $adjustmentDate, ')
+          ..write('status: $status, ')
+          ..write('dedupKey: $dedupKey, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    adjustmentType,
+    originalLedgerType,
+    originalLedgerId,
+    originalAmountMinor,
+    adjustedAmountMinor,
+    remainingAmountMinor,
+    reference,
+    adjustmentDate,
+    status,
+    dedupKey,
+    createdAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TransactionAdjustment &&
+          other.id == this.id &&
+          other.adjustmentType == this.adjustmentType &&
+          other.originalLedgerType == this.originalLedgerType &&
+          other.originalLedgerId == this.originalLedgerId &&
+          other.originalAmountMinor == this.originalAmountMinor &&
+          other.adjustedAmountMinor == this.adjustedAmountMinor &&
+          other.remainingAmountMinor == this.remainingAmountMinor &&
+          other.reference == this.reference &&
+          other.adjustmentDate == this.adjustmentDate &&
+          other.status == this.status &&
+          other.dedupKey == this.dedupKey &&
+          other.createdAt == this.createdAt);
+}
+
+class TransactionAdjustmentsCompanion
+    extends UpdateCompanion<TransactionAdjustment> {
+  final Value<int> id;
+  final Value<String> adjustmentType;
+  final Value<String> originalLedgerType;
+  final Value<int> originalLedgerId;
+  final Value<int> originalAmountMinor;
+  final Value<int> adjustedAmountMinor;
+  final Value<int> remainingAmountMinor;
+  final Value<String?> reference;
+  final Value<DateTime> adjustmentDate;
+  final Value<String> status;
+  final Value<String> dedupKey;
+  final Value<DateTime> createdAt;
+  const TransactionAdjustmentsCompanion({
+    this.id = const Value.absent(),
+    this.adjustmentType = const Value.absent(),
+    this.originalLedgerType = const Value.absent(),
+    this.originalLedgerId = const Value.absent(),
+    this.originalAmountMinor = const Value.absent(),
+    this.adjustedAmountMinor = const Value.absent(),
+    this.remainingAmountMinor = const Value.absent(),
+    this.reference = const Value.absent(),
+    this.adjustmentDate = const Value.absent(),
+    this.status = const Value.absent(),
+    this.dedupKey = const Value.absent(),
+    this.createdAt = const Value.absent(),
+  });
+  TransactionAdjustmentsCompanion.insert({
+    this.id = const Value.absent(),
+    required String adjustmentType,
+    required String originalLedgerType,
+    required int originalLedgerId,
+    required int originalAmountMinor,
+    required int adjustedAmountMinor,
+    required int remainingAmountMinor,
+    this.reference = const Value.absent(),
+    required DateTime adjustmentDate,
+    this.status = const Value.absent(),
+    required String dedupKey,
+    this.createdAt = const Value.absent(),
+  }) : adjustmentType = Value(adjustmentType),
+       originalLedgerType = Value(originalLedgerType),
+       originalLedgerId = Value(originalLedgerId),
+       originalAmountMinor = Value(originalAmountMinor),
+       adjustedAmountMinor = Value(adjustedAmountMinor),
+       remainingAmountMinor = Value(remainingAmountMinor),
+       adjustmentDate = Value(adjustmentDate),
+       dedupKey = Value(dedupKey);
+  static Insertable<TransactionAdjustment> custom({
+    Expression<int>? id,
+    Expression<String>? adjustmentType,
+    Expression<String>? originalLedgerType,
+    Expression<int>? originalLedgerId,
+    Expression<int>? originalAmountMinor,
+    Expression<int>? adjustedAmountMinor,
+    Expression<int>? remainingAmountMinor,
+    Expression<String>? reference,
+    Expression<DateTime>? adjustmentDate,
+    Expression<String>? status,
+    Expression<String>? dedupKey,
+    Expression<DateTime>? createdAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (adjustmentType != null) 'adjustment_type': adjustmentType,
+      if (originalLedgerType != null)
+        'original_ledger_type': originalLedgerType,
+      if (originalLedgerId != null) 'original_ledger_id': originalLedgerId,
+      if (originalAmountMinor != null)
+        'original_amount_minor': originalAmountMinor,
+      if (adjustedAmountMinor != null)
+        'adjusted_amount_minor': adjustedAmountMinor,
+      if (remainingAmountMinor != null)
+        'remaining_amount_minor': remainingAmountMinor,
+      if (reference != null) 'reference': reference,
+      if (adjustmentDate != null) 'adjustment_date': adjustmentDate,
+      if (status != null) 'status': status,
+      if (dedupKey != null) 'dedup_key': dedupKey,
+      if (createdAt != null) 'created_at': createdAt,
+    });
+  }
+
+  TransactionAdjustmentsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? adjustmentType,
+    Value<String>? originalLedgerType,
+    Value<int>? originalLedgerId,
+    Value<int>? originalAmountMinor,
+    Value<int>? adjustedAmountMinor,
+    Value<int>? remainingAmountMinor,
+    Value<String?>? reference,
+    Value<DateTime>? adjustmentDate,
+    Value<String>? status,
+    Value<String>? dedupKey,
+    Value<DateTime>? createdAt,
+  }) {
+    return TransactionAdjustmentsCompanion(
+      id: id ?? this.id,
+      adjustmentType: adjustmentType ?? this.adjustmentType,
+      originalLedgerType: originalLedgerType ?? this.originalLedgerType,
+      originalLedgerId: originalLedgerId ?? this.originalLedgerId,
+      originalAmountMinor: originalAmountMinor ?? this.originalAmountMinor,
+      adjustedAmountMinor: adjustedAmountMinor ?? this.adjustedAmountMinor,
+      remainingAmountMinor: remainingAmountMinor ?? this.remainingAmountMinor,
+      reference: reference ?? this.reference,
+      adjustmentDate: adjustmentDate ?? this.adjustmentDate,
+      status: status ?? this.status,
+      dedupKey: dedupKey ?? this.dedupKey,
+      createdAt: createdAt ?? this.createdAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (adjustmentType.present) {
+      map['adjustment_type'] = Variable<String>(adjustmentType.value);
+    }
+    if (originalLedgerType.present) {
+      map['original_ledger_type'] = Variable<String>(originalLedgerType.value);
+    }
+    if (originalLedgerId.present) {
+      map['original_ledger_id'] = Variable<int>(originalLedgerId.value);
+    }
+    if (originalAmountMinor.present) {
+      map['original_amount_minor'] = Variable<int>(originalAmountMinor.value);
+    }
+    if (adjustedAmountMinor.present) {
+      map['adjusted_amount_minor'] = Variable<int>(adjustedAmountMinor.value);
+    }
+    if (remainingAmountMinor.present) {
+      map['remaining_amount_minor'] = Variable<int>(remainingAmountMinor.value);
+    }
+    if (reference.present) {
+      map['reference'] = Variable<String>(reference.value);
+    }
+    if (adjustmentDate.present) {
+      map['adjustment_date'] = Variable<DateTime>(adjustmentDate.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (dedupKey.present) {
+      map['dedup_key'] = Variable<String>(dedupKey.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TransactionAdjustmentsCompanion(')
+          ..write('id: $id, ')
+          ..write('adjustmentType: $adjustmentType, ')
+          ..write('originalLedgerType: $originalLedgerType, ')
+          ..write('originalLedgerId: $originalLedgerId, ')
+          ..write('originalAmountMinor: $originalAmountMinor, ')
+          ..write('adjustedAmountMinor: $adjustedAmountMinor, ')
+          ..write('remainingAmountMinor: $remainingAmountMinor, ')
+          ..write('reference: $reference, ')
+          ..write('adjustmentDate: $adjustmentDate, ')
+          ..write('status: $status, ')
+          ..write('dedupKey: $dedupKey, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$SalaryWiseDatabase extends GeneratedDatabase {
   _$SalaryWiseDatabase(QueryExecutor e) : super(e);
   $SalaryWiseDatabaseManager get managers => $SalaryWiseDatabaseManager(this);
@@ -5950,6 +10602,13 @@ abstract class _$SalaryWiseDatabase extends GeneratedDatabase {
   late final $SettingsTable settings = $SettingsTable(this);
   late final $PendingOperationsTable pendingOperations =
       $PendingOperationsTable(this);
+  late final $SmsPendingTransactionsTable smsPendingTransactions =
+      $SmsPendingTransactionsTable(this);
+  late final $SmsDeadLettersTable smsDeadLetters = $SmsDeadLettersTable(this);
+  late final $OwnAccountTransfersTable ownAccountTransfers =
+      $OwnAccountTransfersTable(this);
+  late final $TransactionAdjustmentsTable transactionAdjustments =
+      $TransactionAdjustmentsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5966,6 +10625,10 @@ abstract class _$SalaryWiseDatabase extends GeneratedDatabase {
     appNotifications,
     settings,
     pendingOperations,
+    smsPendingTransactions,
+    smsDeadLetters,
+    ownAccountTransfers,
+    transactionAdjustments,
   ];
 }
 
@@ -6220,6 +10883,7 @@ typedef $$IncomeTableCreateCompanionBuilder =
       Value<String?> description,
       required String incomeType,
       Value<String> status,
+      Value<String?> dedupKey,
       Value<DateTime> createdAt,
     });
 typedef $$IncomeTableUpdateCompanionBuilder =
@@ -6232,6 +10896,7 @@ typedef $$IncomeTableUpdateCompanionBuilder =
       Value<String?> description,
       Value<String> incomeType,
       Value<String> status,
+      Value<String?> dedupKey,
       Value<DateTime> createdAt,
     });
 
@@ -6281,6 +10946,11 @@ class $$IncomeTableFilterComposer
 
   ColumnFilters<String> get status => $composableBuilder(
     column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dedupKey => $composableBuilder(
+    column: $table.dedupKey,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6339,6 +11009,11 @@ class $$IncomeTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get dedupKey => $composableBuilder(
+    column: $table.dedupKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -6381,6 +11056,9 @@ class $$IncomeTableAnnotationComposer
 
   GeneratedColumn<String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get dedupKey =>
+      $composableBuilder(column: $table.dedupKey, builder: (column) => column);
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -6425,6 +11103,7 @@ class $$IncomeTableTableManager
                 Value<String?> description = const Value.absent(),
                 Value<String> incomeType = const Value.absent(),
                 Value<String> status = const Value.absent(),
+                Value<String?> dedupKey = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => IncomeCompanion(
                 id: id,
@@ -6435,6 +11114,7 @@ class $$IncomeTableTableManager
                 description: description,
                 incomeType: incomeType,
                 status: status,
+                dedupKey: dedupKey,
                 createdAt: createdAt,
               ),
           createCompanionCallback:
@@ -6447,6 +11127,7 @@ class $$IncomeTableTableManager
                 Value<String?> description = const Value.absent(),
                 required String incomeType,
                 Value<String> status = const Value.absent(),
+                Value<String?> dedupKey = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => IncomeCompanion.insert(
                 id: id,
@@ -6457,6 +11138,7 @@ class $$IncomeTableTableManager
                 description: description,
                 incomeType: incomeType,
                 status: status,
+                dedupKey: dedupKey,
                 createdAt: createdAt,
               ),
           withReferenceMapper: (p0) => p0
@@ -6927,6 +11609,7 @@ typedef $$ExpensesTableCreateCompanionBuilder =
       required String paymentMethod,
       Value<String?> description,
       Value<bool> isRecurring,
+      Value<String?> dedupKey,
       Value<DateTime> createdAt,
     });
 typedef $$ExpensesTableUpdateCompanionBuilder =
@@ -6939,6 +11622,7 @@ typedef $$ExpensesTableUpdateCompanionBuilder =
       Value<String> paymentMethod,
       Value<String?> description,
       Value<bool> isRecurring,
+      Value<String?> dedupKey,
       Value<DateTime> createdAt,
     });
 
@@ -7006,6 +11690,11 @@ class $$ExpensesTableFilterComposer
 
   ColumnFilters<bool> get isRecurring => $composableBuilder(
     column: $table.isRecurring,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dedupKey => $composableBuilder(
+    column: $table.dedupKey,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7082,6 +11771,11 @@ class $$ExpensesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get dedupKey => $composableBuilder(
+    column: $table.dedupKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -7147,6 +11841,9 @@ class $$ExpensesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get dedupKey =>
+      $composableBuilder(column: $table.dedupKey, builder: (column) => column);
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -7211,6 +11908,7 @@ class $$ExpensesTableTableManager
                 Value<String> paymentMethod = const Value.absent(),
                 Value<String?> description = const Value.absent(),
                 Value<bool> isRecurring = const Value.absent(),
+                Value<String?> dedupKey = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => ExpensesCompanion(
                 id: id,
@@ -7221,6 +11919,7 @@ class $$ExpensesTableTableManager
                 paymentMethod: paymentMethod,
                 description: description,
                 isRecurring: isRecurring,
+                dedupKey: dedupKey,
                 createdAt: createdAt,
               ),
           createCompanionCallback:
@@ -7233,6 +11932,7 @@ class $$ExpensesTableTableManager
                 required String paymentMethod,
                 Value<String?> description = const Value.absent(),
                 Value<bool> isRecurring = const Value.absent(),
+                Value<String?> dedupKey = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => ExpensesCompanion.insert(
                 id: id,
@@ -7243,6 +11943,7 @@ class $$ExpensesTableTableManager
                 paymentMethod: paymentMethod,
                 description: description,
                 isRecurring: isRecurring,
+                dedupKey: dedupKey,
                 createdAt: createdAt,
               ),
           withReferenceMapper: (p0) => p0
@@ -9024,6 +13725,9 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<bool> biometricEnabled,
       Value<bool> cloudAIEnabled,
       Value<int> monthlySavingsTarget,
+      Value<int?> quietHoursStart,
+      Value<int?> quietHoursEnd,
+      Value<String> disabledNotificationCategories,
     });
 typedef $$SettingsTableUpdateCompanionBuilder =
     SettingsCompanion Function({
@@ -9036,6 +13740,9 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<bool> biometricEnabled,
       Value<bool> cloudAIEnabled,
       Value<int> monthlySavingsTarget,
+      Value<int?> quietHoursStart,
+      Value<int?> quietHoursEnd,
+      Value<String> disabledNotificationCategories,
     });
 
 class $$SettingsTableFilterComposer
@@ -9091,6 +13798,22 @@ class $$SettingsTableFilterComposer
     column: $table.monthlySavingsTarget,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<int> get quietHoursStart => $composableBuilder(
+    column: $table.quietHoursStart,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get quietHoursEnd => $composableBuilder(
+    column: $table.quietHoursEnd,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get disabledNotificationCategories =>
+      $composableBuilder(
+        column: $table.disabledNotificationCategories,
+        builder: (column) => ColumnFilters(column),
+      );
 }
 
 class $$SettingsTableOrderingComposer
@@ -9146,6 +13869,22 @@ class $$SettingsTableOrderingComposer
     column: $table.monthlySavingsTarget,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get quietHoursStart => $composableBuilder(
+    column: $table.quietHoursStart,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get quietHoursEnd => $composableBuilder(
+    column: $table.quietHoursEnd,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get disabledNotificationCategories =>
+      $composableBuilder(
+        column: $table.disabledNotificationCategories,
+        builder: (column) => ColumnOrderings(column),
+      );
 }
 
 class $$SettingsTableAnnotationComposer
@@ -9195,6 +13934,22 @@ class $$SettingsTableAnnotationComposer
     column: $table.monthlySavingsTarget,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get quietHoursStart => $composableBuilder(
+    column: $table.quietHoursStart,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get quietHoursEnd => $composableBuilder(
+    column: $table.quietHoursEnd,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get disabledNotificationCategories =>
+      $composableBuilder(
+        column: $table.disabledNotificationCategories,
+        builder: (column) => column,
+      );
 }
 
 class $$SettingsTableTableManager
@@ -9237,6 +13992,10 @@ class $$SettingsTableTableManager
                 Value<bool> biometricEnabled = const Value.absent(),
                 Value<bool> cloudAIEnabled = const Value.absent(),
                 Value<int> monthlySavingsTarget = const Value.absent(),
+                Value<int?> quietHoursStart = const Value.absent(),
+                Value<int?> quietHoursEnd = const Value.absent(),
+                Value<String> disabledNotificationCategories =
+                    const Value.absent(),
               }) => SettingsCompanion(
                 id: id,
                 currency: currency,
@@ -9247,6 +14006,9 @@ class $$SettingsTableTableManager
                 biometricEnabled: biometricEnabled,
                 cloudAIEnabled: cloudAIEnabled,
                 monthlySavingsTarget: monthlySavingsTarget,
+                quietHoursStart: quietHoursStart,
+                quietHoursEnd: quietHoursEnd,
+                disabledNotificationCategories: disabledNotificationCategories,
               ),
           createCompanionCallback:
               ({
@@ -9259,6 +14021,10 @@ class $$SettingsTableTableManager
                 Value<bool> biometricEnabled = const Value.absent(),
                 Value<bool> cloudAIEnabled = const Value.absent(),
                 Value<int> monthlySavingsTarget = const Value.absent(),
+                Value<int?> quietHoursStart = const Value.absent(),
+                Value<int?> quietHoursEnd = const Value.absent(),
+                Value<String> disabledNotificationCategories =
+                    const Value.absent(),
               }) => SettingsCompanion.insert(
                 id: id,
                 currency: currency,
@@ -9269,6 +14035,9 @@ class $$SettingsTableTableManager
                 biometricEnabled: biometricEnabled,
                 cloudAIEnabled: cloudAIEnabled,
                 monthlySavingsTarget: monthlySavingsTarget,
+                quietHoursStart: quietHoursStart,
+                quietHoursEnd: quietHoursEnd,
+                disabledNotificationCategories: disabledNotificationCategories,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -9656,6 +14425,2045 @@ typedef $$PendingOperationsTableProcessedTableManager =
       PendingOperation,
       PrefetchHooks Function()
     >;
+typedef $$SmsPendingTransactionsTableCreateCompanionBuilder =
+    SmsPendingTransactionsCompanion Function({
+      required String id,
+      required String providerId,
+      required String sender,
+      Value<String?> transactionReference,
+      required String direction,
+      required String transactionType,
+      required int amountMinor,
+      Value<int?> serviceFeeMinor,
+      Value<int?> vatMinor,
+      Value<int?> additionalFeesMinor,
+      Value<int?> totalDeductedMinor,
+      Value<int?> balanceMinor,
+      Value<String> currency,
+      Value<String?> counterparty,
+      Value<String?> accountIdentifier,
+      required DateTime transactionDate,
+      Value<DateTime?> receivedAt,
+      Value<String?> description,
+      Value<double> confidence,
+      Value<String> status,
+      required String dedupKey,
+      Value<String?> rawMessage,
+      Value<String> validationWarnings,
+      Value<String?> confirmedLedgerType,
+      Value<int?> confirmedLedgerId,
+      Value<String?> nativeQueueKey,
+      Value<String> processingStatus,
+      Value<String> classification,
+      Value<String?> reviewReason,
+      Value<bool> needsManualReview,
+      Value<int?> linkedTransactionId,
+      Value<int> retryCount,
+      Value<String?> failureReason,
+      Value<DateTime?> lastAttemptedAt,
+      Value<String?> deadLetterCategory,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+typedef $$SmsPendingTransactionsTableUpdateCompanionBuilder =
+    SmsPendingTransactionsCompanion Function({
+      Value<String> id,
+      Value<String> providerId,
+      Value<String> sender,
+      Value<String?> transactionReference,
+      Value<String> direction,
+      Value<String> transactionType,
+      Value<int> amountMinor,
+      Value<int?> serviceFeeMinor,
+      Value<int?> vatMinor,
+      Value<int?> additionalFeesMinor,
+      Value<int?> totalDeductedMinor,
+      Value<int?> balanceMinor,
+      Value<String> currency,
+      Value<String?> counterparty,
+      Value<String?> accountIdentifier,
+      Value<DateTime> transactionDate,
+      Value<DateTime?> receivedAt,
+      Value<String?> description,
+      Value<double> confidence,
+      Value<String> status,
+      Value<String> dedupKey,
+      Value<String?> rawMessage,
+      Value<String> validationWarnings,
+      Value<String?> confirmedLedgerType,
+      Value<int?> confirmedLedgerId,
+      Value<String?> nativeQueueKey,
+      Value<String> processingStatus,
+      Value<String> classification,
+      Value<String?> reviewReason,
+      Value<bool> needsManualReview,
+      Value<int?> linkedTransactionId,
+      Value<int> retryCount,
+      Value<String?> failureReason,
+      Value<DateTime?> lastAttemptedAt,
+      Value<String?> deadLetterCategory,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$SmsPendingTransactionsTableFilterComposer
+    extends Composer<_$SalaryWiseDatabase, $SmsPendingTransactionsTable> {
+  $$SmsPendingTransactionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sender => $composableBuilder(
+    column: $table.sender,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get transactionReference => $composableBuilder(
+    column: $table.transactionReference,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get direction => $composableBuilder(
+    column: $table.direction,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get transactionType => $composableBuilder(
+    column: $table.transactionType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get serviceFeeMinor => $composableBuilder(
+    column: $table.serviceFeeMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get vatMinor => $composableBuilder(
+    column: $table.vatMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get additionalFeesMinor => $composableBuilder(
+    column: $table.additionalFeesMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get totalDeductedMinor => $composableBuilder(
+    column: $table.totalDeductedMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get balanceMinor => $composableBuilder(
+    column: $table.balanceMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get counterparty => $composableBuilder(
+    column: $table.counterparty,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountIdentifier => $composableBuilder(
+    column: $table.accountIdentifier,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get transactionDate => $composableBuilder(
+    column: $table.transactionDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dedupKey => $composableBuilder(
+    column: $table.dedupKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rawMessage => $composableBuilder(
+    column: $table.rawMessage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get validationWarnings => $composableBuilder(
+    column: $table.validationWarnings,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get confirmedLedgerType => $composableBuilder(
+    column: $table.confirmedLedgerType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get confirmedLedgerId => $composableBuilder(
+    column: $table.confirmedLedgerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nativeQueueKey => $composableBuilder(
+    column: $table.nativeQueueKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get processingStatus => $composableBuilder(
+    column: $table.processingStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get classification => $composableBuilder(
+    column: $table.classification,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reviewReason => $composableBuilder(
+    column: $table.reviewReason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get needsManualReview => $composableBuilder(
+    column: $table.needsManualReview,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get linkedTransactionId => $composableBuilder(
+    column: $table.linkedTransactionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get retryCount => $composableBuilder(
+    column: $table.retryCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get failureReason => $composableBuilder(
+    column: $table.failureReason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastAttemptedAt => $composableBuilder(
+    column: $table.lastAttemptedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deadLetterCategory => $composableBuilder(
+    column: $table.deadLetterCategory,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SmsPendingTransactionsTableOrderingComposer
+    extends Composer<_$SalaryWiseDatabase, $SmsPendingTransactionsTable> {
+  $$SmsPendingTransactionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sender => $composableBuilder(
+    column: $table.sender,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get transactionReference => $composableBuilder(
+    column: $table.transactionReference,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get direction => $composableBuilder(
+    column: $table.direction,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get transactionType => $composableBuilder(
+    column: $table.transactionType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get serviceFeeMinor => $composableBuilder(
+    column: $table.serviceFeeMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get vatMinor => $composableBuilder(
+    column: $table.vatMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get additionalFeesMinor => $composableBuilder(
+    column: $table.additionalFeesMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get totalDeductedMinor => $composableBuilder(
+    column: $table.totalDeductedMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get balanceMinor => $composableBuilder(
+    column: $table.balanceMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get counterparty => $composableBuilder(
+    column: $table.counterparty,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountIdentifier => $composableBuilder(
+    column: $table.accountIdentifier,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get transactionDate => $composableBuilder(
+    column: $table.transactionDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dedupKey => $composableBuilder(
+    column: $table.dedupKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rawMessage => $composableBuilder(
+    column: $table.rawMessage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get validationWarnings => $composableBuilder(
+    column: $table.validationWarnings,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get confirmedLedgerType => $composableBuilder(
+    column: $table.confirmedLedgerType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get confirmedLedgerId => $composableBuilder(
+    column: $table.confirmedLedgerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nativeQueueKey => $composableBuilder(
+    column: $table.nativeQueueKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get processingStatus => $composableBuilder(
+    column: $table.processingStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get classification => $composableBuilder(
+    column: $table.classification,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reviewReason => $composableBuilder(
+    column: $table.reviewReason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get needsManualReview => $composableBuilder(
+    column: $table.needsManualReview,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get linkedTransactionId => $composableBuilder(
+    column: $table.linkedTransactionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get retryCount => $composableBuilder(
+    column: $table.retryCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get failureReason => $composableBuilder(
+    column: $table.failureReason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastAttemptedAt => $composableBuilder(
+    column: $table.lastAttemptedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deadLetterCategory => $composableBuilder(
+    column: $table.deadLetterCategory,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SmsPendingTransactionsTableAnnotationComposer
+    extends Composer<_$SalaryWiseDatabase, $SmsPendingTransactionsTable> {
+  $$SmsPendingTransactionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sender =>
+      $composableBuilder(column: $table.sender, builder: (column) => column);
+
+  GeneratedColumn<String> get transactionReference => $composableBuilder(
+    column: $table.transactionReference,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get direction =>
+      $composableBuilder(column: $table.direction, builder: (column) => column);
+
+  GeneratedColumn<String> get transactionType => $composableBuilder(
+    column: $table.transactionType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get serviceFeeMinor => $composableBuilder(
+    column: $table.serviceFeeMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get vatMinor =>
+      $composableBuilder(column: $table.vatMinor, builder: (column) => column);
+
+  GeneratedColumn<int> get additionalFeesMinor => $composableBuilder(
+    column: $table.additionalFeesMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get totalDeductedMinor => $composableBuilder(
+    column: $table.totalDeductedMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get balanceMinor => $composableBuilder(
+    column: $table.balanceMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<String> get counterparty => $composableBuilder(
+    column: $table.counterparty,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get accountIdentifier => $composableBuilder(
+    column: $table.accountIdentifier,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get transactionDate => $composableBuilder(
+    column: $table.transactionDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get receivedAt => $composableBuilder(
+    column: $table.receivedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get dedupKey =>
+      $composableBuilder(column: $table.dedupKey, builder: (column) => column);
+
+  GeneratedColumn<String> get rawMessage => $composableBuilder(
+    column: $table.rawMessage,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get validationWarnings => $composableBuilder(
+    column: $table.validationWarnings,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get confirmedLedgerType => $composableBuilder(
+    column: $table.confirmedLedgerType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get confirmedLedgerId => $composableBuilder(
+    column: $table.confirmedLedgerId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get nativeQueueKey => $composableBuilder(
+    column: $table.nativeQueueKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get processingStatus => $composableBuilder(
+    column: $table.processingStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get classification => $composableBuilder(
+    column: $table.classification,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get reviewReason => $composableBuilder(
+    column: $table.reviewReason,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get needsManualReview => $composableBuilder(
+    column: $table.needsManualReview,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get linkedTransactionId => $composableBuilder(
+    column: $table.linkedTransactionId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get retryCount => $composableBuilder(
+    column: $table.retryCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get failureReason => $composableBuilder(
+    column: $table.failureReason,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get lastAttemptedAt => $composableBuilder(
+    column: $table.lastAttemptedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get deadLetterCategory => $composableBuilder(
+    column: $table.deadLetterCategory,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$SmsPendingTransactionsTableTableManager
+    extends
+        RootTableManager<
+          _$SalaryWiseDatabase,
+          $SmsPendingTransactionsTable,
+          SmsPendingTransaction,
+          $$SmsPendingTransactionsTableFilterComposer,
+          $$SmsPendingTransactionsTableOrderingComposer,
+          $$SmsPendingTransactionsTableAnnotationComposer,
+          $$SmsPendingTransactionsTableCreateCompanionBuilder,
+          $$SmsPendingTransactionsTableUpdateCompanionBuilder,
+          (
+            SmsPendingTransaction,
+            BaseReferences<
+              _$SalaryWiseDatabase,
+              $SmsPendingTransactionsTable,
+              SmsPendingTransaction
+            >,
+          ),
+          SmsPendingTransaction,
+          PrefetchHooks Function()
+        > {
+  $$SmsPendingTransactionsTableTableManager(
+    _$SalaryWiseDatabase db,
+    $SmsPendingTransactionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SmsPendingTransactionsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$SmsPendingTransactionsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$SmsPendingTransactionsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> providerId = const Value.absent(),
+                Value<String> sender = const Value.absent(),
+                Value<String?> transactionReference = const Value.absent(),
+                Value<String> direction = const Value.absent(),
+                Value<String> transactionType = const Value.absent(),
+                Value<int> amountMinor = const Value.absent(),
+                Value<int?> serviceFeeMinor = const Value.absent(),
+                Value<int?> vatMinor = const Value.absent(),
+                Value<int?> additionalFeesMinor = const Value.absent(),
+                Value<int?> totalDeductedMinor = const Value.absent(),
+                Value<int?> balanceMinor = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<String?> counterparty = const Value.absent(),
+                Value<String?> accountIdentifier = const Value.absent(),
+                Value<DateTime> transactionDate = const Value.absent(),
+                Value<DateTime?> receivedAt = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<double> confidence = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> dedupKey = const Value.absent(),
+                Value<String?> rawMessage = const Value.absent(),
+                Value<String> validationWarnings = const Value.absent(),
+                Value<String?> confirmedLedgerType = const Value.absent(),
+                Value<int?> confirmedLedgerId = const Value.absent(),
+                Value<String?> nativeQueueKey = const Value.absent(),
+                Value<String> processingStatus = const Value.absent(),
+                Value<String> classification = const Value.absent(),
+                Value<String?> reviewReason = const Value.absent(),
+                Value<bool> needsManualReview = const Value.absent(),
+                Value<int?> linkedTransactionId = const Value.absent(),
+                Value<int> retryCount = const Value.absent(),
+                Value<String?> failureReason = const Value.absent(),
+                Value<DateTime?> lastAttemptedAt = const Value.absent(),
+                Value<String?> deadLetterCategory = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SmsPendingTransactionsCompanion(
+                id: id,
+                providerId: providerId,
+                sender: sender,
+                transactionReference: transactionReference,
+                direction: direction,
+                transactionType: transactionType,
+                amountMinor: amountMinor,
+                serviceFeeMinor: serviceFeeMinor,
+                vatMinor: vatMinor,
+                additionalFeesMinor: additionalFeesMinor,
+                totalDeductedMinor: totalDeductedMinor,
+                balanceMinor: balanceMinor,
+                currency: currency,
+                counterparty: counterparty,
+                accountIdentifier: accountIdentifier,
+                transactionDate: transactionDate,
+                receivedAt: receivedAt,
+                description: description,
+                confidence: confidence,
+                status: status,
+                dedupKey: dedupKey,
+                rawMessage: rawMessage,
+                validationWarnings: validationWarnings,
+                confirmedLedgerType: confirmedLedgerType,
+                confirmedLedgerId: confirmedLedgerId,
+                nativeQueueKey: nativeQueueKey,
+                processingStatus: processingStatus,
+                classification: classification,
+                reviewReason: reviewReason,
+                needsManualReview: needsManualReview,
+                linkedTransactionId: linkedTransactionId,
+                retryCount: retryCount,
+                failureReason: failureReason,
+                lastAttemptedAt: lastAttemptedAt,
+                deadLetterCategory: deadLetterCategory,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String providerId,
+                required String sender,
+                Value<String?> transactionReference = const Value.absent(),
+                required String direction,
+                required String transactionType,
+                required int amountMinor,
+                Value<int?> serviceFeeMinor = const Value.absent(),
+                Value<int?> vatMinor = const Value.absent(),
+                Value<int?> additionalFeesMinor = const Value.absent(),
+                Value<int?> totalDeductedMinor = const Value.absent(),
+                Value<int?> balanceMinor = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<String?> counterparty = const Value.absent(),
+                Value<String?> accountIdentifier = const Value.absent(),
+                required DateTime transactionDate,
+                Value<DateTime?> receivedAt = const Value.absent(),
+                Value<String?> description = const Value.absent(),
+                Value<double> confidence = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                required String dedupKey,
+                Value<String?> rawMessage = const Value.absent(),
+                Value<String> validationWarnings = const Value.absent(),
+                Value<String?> confirmedLedgerType = const Value.absent(),
+                Value<int?> confirmedLedgerId = const Value.absent(),
+                Value<String?> nativeQueueKey = const Value.absent(),
+                Value<String> processingStatus = const Value.absent(),
+                Value<String> classification = const Value.absent(),
+                Value<String?> reviewReason = const Value.absent(),
+                Value<bool> needsManualReview = const Value.absent(),
+                Value<int?> linkedTransactionId = const Value.absent(),
+                Value<int> retryCount = const Value.absent(),
+                Value<String?> failureReason = const Value.absent(),
+                Value<DateTime?> lastAttemptedAt = const Value.absent(),
+                Value<String?> deadLetterCategory = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SmsPendingTransactionsCompanion.insert(
+                id: id,
+                providerId: providerId,
+                sender: sender,
+                transactionReference: transactionReference,
+                direction: direction,
+                transactionType: transactionType,
+                amountMinor: amountMinor,
+                serviceFeeMinor: serviceFeeMinor,
+                vatMinor: vatMinor,
+                additionalFeesMinor: additionalFeesMinor,
+                totalDeductedMinor: totalDeductedMinor,
+                balanceMinor: balanceMinor,
+                currency: currency,
+                counterparty: counterparty,
+                accountIdentifier: accountIdentifier,
+                transactionDate: transactionDate,
+                receivedAt: receivedAt,
+                description: description,
+                confidence: confidence,
+                status: status,
+                dedupKey: dedupKey,
+                rawMessage: rawMessage,
+                validationWarnings: validationWarnings,
+                confirmedLedgerType: confirmedLedgerType,
+                confirmedLedgerId: confirmedLedgerId,
+                nativeQueueKey: nativeQueueKey,
+                processingStatus: processingStatus,
+                classification: classification,
+                reviewReason: reviewReason,
+                needsManualReview: needsManualReview,
+                linkedTransactionId: linkedTransactionId,
+                retryCount: retryCount,
+                failureReason: failureReason,
+                lastAttemptedAt: lastAttemptedAt,
+                deadLetterCategory: deadLetterCategory,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $SmsPendingTransactionsTable,
+                    SmsPendingTransaction
+                  >(table),
+                  BaseReferences<
+                    _$SalaryWiseDatabase,
+                    $SmsPendingTransactionsTable,
+                    SmsPendingTransaction
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SmsPendingTransactionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$SalaryWiseDatabase,
+      $SmsPendingTransactionsTable,
+      SmsPendingTransaction,
+      $$SmsPendingTransactionsTableFilterComposer,
+      $$SmsPendingTransactionsTableOrderingComposer,
+      $$SmsPendingTransactionsTableAnnotationComposer,
+      $$SmsPendingTransactionsTableCreateCompanionBuilder,
+      $$SmsPendingTransactionsTableUpdateCompanionBuilder,
+      (
+        SmsPendingTransaction,
+        BaseReferences<
+          _$SalaryWiseDatabase,
+          $SmsPendingTransactionsTable,
+          SmsPendingTransaction
+        >,
+      ),
+      SmsPendingTransaction,
+      PrefetchHooks Function()
+    >;
+typedef $$SmsDeadLettersTableCreateCompanionBuilder =
+    SmsDeadLettersCompanion Function({
+      required String id,
+      required String nativeQueueKey,
+      Value<String?> providerId,
+      required String sender,
+      Value<String> processingStatus,
+      Value<int> retryCount,
+      required DateTime firstReceivedAt,
+      required DateTime lastAttemptedAt,
+      Value<DateTime?> nextRetryAt,
+      Value<String?> lastError,
+      Value<String?> diagnosticInfo,
+      Value<bool> needsManualReview,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+typedef $$SmsDeadLettersTableUpdateCompanionBuilder =
+    SmsDeadLettersCompanion Function({
+      Value<String> id,
+      Value<String> nativeQueueKey,
+      Value<String?> providerId,
+      Value<String> sender,
+      Value<String> processingStatus,
+      Value<int> retryCount,
+      Value<DateTime> firstReceivedAt,
+      Value<DateTime> lastAttemptedAt,
+      Value<DateTime?> nextRetryAt,
+      Value<String?> lastError,
+      Value<String?> diagnosticInfo,
+      Value<bool> needsManualReview,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$SmsDeadLettersTableFilterComposer
+    extends Composer<_$SalaryWiseDatabase, $SmsDeadLettersTable> {
+  $$SmsDeadLettersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nativeQueueKey => $composableBuilder(
+    column: $table.nativeQueueKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sender => $composableBuilder(
+    column: $table.sender,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get processingStatus => $composableBuilder(
+    column: $table.processingStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get retryCount => $composableBuilder(
+    column: $table.retryCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get firstReceivedAt => $composableBuilder(
+    column: $table.firstReceivedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastAttemptedAt => $composableBuilder(
+    column: $table.lastAttemptedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get nextRetryAt => $composableBuilder(
+    column: $table.nextRetryAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get diagnosticInfo => $composableBuilder(
+    column: $table.diagnosticInfo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get needsManualReview => $composableBuilder(
+    column: $table.needsManualReview,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SmsDeadLettersTableOrderingComposer
+    extends Composer<_$SalaryWiseDatabase, $SmsDeadLettersTable> {
+  $$SmsDeadLettersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nativeQueueKey => $composableBuilder(
+    column: $table.nativeQueueKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sender => $composableBuilder(
+    column: $table.sender,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get processingStatus => $composableBuilder(
+    column: $table.processingStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get retryCount => $composableBuilder(
+    column: $table.retryCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get firstReceivedAt => $composableBuilder(
+    column: $table.firstReceivedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastAttemptedAt => $composableBuilder(
+    column: $table.lastAttemptedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get nextRetryAt => $composableBuilder(
+    column: $table.nextRetryAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastError => $composableBuilder(
+    column: $table.lastError,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get diagnosticInfo => $composableBuilder(
+    column: $table.diagnosticInfo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get needsManualReview => $composableBuilder(
+    column: $table.needsManualReview,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SmsDeadLettersTableAnnotationComposer
+    extends Composer<_$SalaryWiseDatabase, $SmsDeadLettersTable> {
+  $$SmsDeadLettersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get nativeQueueKey => $composableBuilder(
+    column: $table.nativeQueueKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sender =>
+      $composableBuilder(column: $table.sender, builder: (column) => column);
+
+  GeneratedColumn<String> get processingStatus => $composableBuilder(
+    column: $table.processingStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get retryCount => $composableBuilder(
+    column: $table.retryCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get firstReceivedAt => $composableBuilder(
+    column: $table.firstReceivedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get lastAttemptedAt => $composableBuilder(
+    column: $table.lastAttemptedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get nextRetryAt => $composableBuilder(
+    column: $table.nextRetryAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastError =>
+      $composableBuilder(column: $table.lastError, builder: (column) => column);
+
+  GeneratedColumn<String> get diagnosticInfo => $composableBuilder(
+    column: $table.diagnosticInfo,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get needsManualReview => $composableBuilder(
+    column: $table.needsManualReview,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$SmsDeadLettersTableTableManager
+    extends
+        RootTableManager<
+          _$SalaryWiseDatabase,
+          $SmsDeadLettersTable,
+          SmsDeadLetter,
+          $$SmsDeadLettersTableFilterComposer,
+          $$SmsDeadLettersTableOrderingComposer,
+          $$SmsDeadLettersTableAnnotationComposer,
+          $$SmsDeadLettersTableCreateCompanionBuilder,
+          $$SmsDeadLettersTableUpdateCompanionBuilder,
+          (
+            SmsDeadLetter,
+            BaseReferences<
+              _$SalaryWiseDatabase,
+              $SmsDeadLettersTable,
+              SmsDeadLetter
+            >,
+          ),
+          SmsDeadLetter,
+          PrefetchHooks Function()
+        > {
+  $$SmsDeadLettersTableTableManager(
+    _$SalaryWiseDatabase db,
+    $SmsDeadLettersTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SmsDeadLettersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SmsDeadLettersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SmsDeadLettersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> nativeQueueKey = const Value.absent(),
+                Value<String?> providerId = const Value.absent(),
+                Value<String> sender = const Value.absent(),
+                Value<String> processingStatus = const Value.absent(),
+                Value<int> retryCount = const Value.absent(),
+                Value<DateTime> firstReceivedAt = const Value.absent(),
+                Value<DateTime> lastAttemptedAt = const Value.absent(),
+                Value<DateTime?> nextRetryAt = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                Value<String?> diagnosticInfo = const Value.absent(),
+                Value<bool> needsManualReview = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SmsDeadLettersCompanion(
+                id: id,
+                nativeQueueKey: nativeQueueKey,
+                providerId: providerId,
+                sender: sender,
+                processingStatus: processingStatus,
+                retryCount: retryCount,
+                firstReceivedAt: firstReceivedAt,
+                lastAttemptedAt: lastAttemptedAt,
+                nextRetryAt: nextRetryAt,
+                lastError: lastError,
+                diagnosticInfo: diagnosticInfo,
+                needsManualReview: needsManualReview,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String nativeQueueKey,
+                Value<String?> providerId = const Value.absent(),
+                required String sender,
+                Value<String> processingStatus = const Value.absent(),
+                Value<int> retryCount = const Value.absent(),
+                required DateTime firstReceivedAt,
+                required DateTime lastAttemptedAt,
+                Value<DateTime?> nextRetryAt = const Value.absent(),
+                Value<String?> lastError = const Value.absent(),
+                Value<String?> diagnosticInfo = const Value.absent(),
+                Value<bool> needsManualReview = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SmsDeadLettersCompanion.insert(
+                id: id,
+                nativeQueueKey: nativeQueueKey,
+                providerId: providerId,
+                sender: sender,
+                processingStatus: processingStatus,
+                retryCount: retryCount,
+                firstReceivedAt: firstReceivedAt,
+                lastAttemptedAt: lastAttemptedAt,
+                nextRetryAt: nextRetryAt,
+                lastError: lastError,
+                diagnosticInfo: diagnosticInfo,
+                needsManualReview: needsManualReview,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SmsDeadLettersTable, SmsDeadLetter>(table),
+                  BaseReferences<
+                    _$SalaryWiseDatabase,
+                    $SmsDeadLettersTable,
+                    SmsDeadLetter
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SmsDeadLettersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$SalaryWiseDatabase,
+      $SmsDeadLettersTable,
+      SmsDeadLetter,
+      $$SmsDeadLettersTableFilterComposer,
+      $$SmsDeadLettersTableOrderingComposer,
+      $$SmsDeadLettersTableAnnotationComposer,
+      $$SmsDeadLettersTableCreateCompanionBuilder,
+      $$SmsDeadLettersTableUpdateCompanionBuilder,
+      (
+        SmsDeadLetter,
+        BaseReferences<
+          _$SalaryWiseDatabase,
+          $SmsDeadLettersTable,
+          SmsDeadLetter
+        >,
+      ),
+      SmsDeadLetter,
+      PrefetchHooks Function()
+    >;
+typedef $$OwnAccountTransfersTableCreateCompanionBuilder =
+    OwnAccountTransfersCompanion Function({
+      Value<int> id,
+      required String sourceAccount,
+      required String destinationAccount,
+      required int amountMinor,
+      Value<int> feeMinor,
+      required DateTime transferDate,
+      Value<String?> reference,
+      Value<String> status,
+      required String dedupKey,
+      Value<int?> feeExpenseId,
+      Value<String?> notes,
+      Value<DateTime> createdAt,
+    });
+typedef $$OwnAccountTransfersTableUpdateCompanionBuilder =
+    OwnAccountTransfersCompanion Function({
+      Value<int> id,
+      Value<String> sourceAccount,
+      Value<String> destinationAccount,
+      Value<int> amountMinor,
+      Value<int> feeMinor,
+      Value<DateTime> transferDate,
+      Value<String?> reference,
+      Value<String> status,
+      Value<String> dedupKey,
+      Value<int?> feeExpenseId,
+      Value<String?> notes,
+      Value<DateTime> createdAt,
+    });
+
+class $$OwnAccountTransfersTableFilterComposer
+    extends Composer<_$SalaryWiseDatabase, $OwnAccountTransfersTable> {
+  $$OwnAccountTransfersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceAccount => $composableBuilder(
+    column: $table.sourceAccount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get destinationAccount => $composableBuilder(
+    column: $table.destinationAccount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get feeMinor => $composableBuilder(
+    column: $table.feeMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get transferDate => $composableBuilder(
+    column: $table.transferDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reference => $composableBuilder(
+    column: $table.reference,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dedupKey => $composableBuilder(
+    column: $table.dedupKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get feeExpenseId => $composableBuilder(
+    column: $table.feeExpenseId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$OwnAccountTransfersTableOrderingComposer
+    extends Composer<_$SalaryWiseDatabase, $OwnAccountTransfersTable> {
+  $$OwnAccountTransfersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceAccount => $composableBuilder(
+    column: $table.sourceAccount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get destinationAccount => $composableBuilder(
+    column: $table.destinationAccount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get feeMinor => $composableBuilder(
+    column: $table.feeMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get transferDate => $composableBuilder(
+    column: $table.transferDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reference => $composableBuilder(
+    column: $table.reference,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dedupKey => $composableBuilder(
+    column: $table.dedupKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get feeExpenseId => $composableBuilder(
+    column: $table.feeExpenseId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$OwnAccountTransfersTableAnnotationComposer
+    extends Composer<_$SalaryWiseDatabase, $OwnAccountTransfersTable> {
+  $$OwnAccountTransfersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceAccount => $composableBuilder(
+    column: $table.sourceAccount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get destinationAccount => $composableBuilder(
+    column: $table.destinationAccount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get feeMinor =>
+      $composableBuilder(column: $table.feeMinor, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get transferDate => $composableBuilder(
+    column: $table.transferDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get reference =>
+      $composableBuilder(column: $table.reference, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get dedupKey =>
+      $composableBuilder(column: $table.dedupKey, builder: (column) => column);
+
+  GeneratedColumn<int> get feeExpenseId => $composableBuilder(
+    column: $table.feeExpenseId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$OwnAccountTransfersTableTableManager
+    extends
+        RootTableManager<
+          _$SalaryWiseDatabase,
+          $OwnAccountTransfersTable,
+          OwnAccountTransfer,
+          $$OwnAccountTransfersTableFilterComposer,
+          $$OwnAccountTransfersTableOrderingComposer,
+          $$OwnAccountTransfersTableAnnotationComposer,
+          $$OwnAccountTransfersTableCreateCompanionBuilder,
+          $$OwnAccountTransfersTableUpdateCompanionBuilder,
+          (
+            OwnAccountTransfer,
+            BaseReferences<
+              _$SalaryWiseDatabase,
+              $OwnAccountTransfersTable,
+              OwnAccountTransfer
+            >,
+          ),
+          OwnAccountTransfer,
+          PrefetchHooks Function()
+        > {
+  $$OwnAccountTransfersTableTableManager(
+    _$SalaryWiseDatabase db,
+    $OwnAccountTransfersTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OwnAccountTransfersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$OwnAccountTransfersTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$OwnAccountTransfersTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> sourceAccount = const Value.absent(),
+                Value<String> destinationAccount = const Value.absent(),
+                Value<int> amountMinor = const Value.absent(),
+                Value<int> feeMinor = const Value.absent(),
+                Value<DateTime> transferDate = const Value.absent(),
+                Value<String?> reference = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> dedupKey = const Value.absent(),
+                Value<int?> feeExpenseId = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => OwnAccountTransfersCompanion(
+                id: id,
+                sourceAccount: sourceAccount,
+                destinationAccount: destinationAccount,
+                amountMinor: amountMinor,
+                feeMinor: feeMinor,
+                transferDate: transferDate,
+                reference: reference,
+                status: status,
+                dedupKey: dedupKey,
+                feeExpenseId: feeExpenseId,
+                notes: notes,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String sourceAccount,
+                required String destinationAccount,
+                required int amountMinor,
+                Value<int> feeMinor = const Value.absent(),
+                required DateTime transferDate,
+                Value<String?> reference = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                required String dedupKey,
+                Value<int?> feeExpenseId = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => OwnAccountTransfersCompanion.insert(
+                id: id,
+                sourceAccount: sourceAccount,
+                destinationAccount: destinationAccount,
+                amountMinor: amountMinor,
+                feeMinor: feeMinor,
+                transferDate: transferDate,
+                reference: reference,
+                status: status,
+                dedupKey: dedupKey,
+                feeExpenseId: feeExpenseId,
+                notes: notes,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$OwnAccountTransfersTable, OwnAccountTransfer>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$SalaryWiseDatabase,
+                    $OwnAccountTransfersTable,
+                    OwnAccountTransfer
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$OwnAccountTransfersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$SalaryWiseDatabase,
+      $OwnAccountTransfersTable,
+      OwnAccountTransfer,
+      $$OwnAccountTransfersTableFilterComposer,
+      $$OwnAccountTransfersTableOrderingComposer,
+      $$OwnAccountTransfersTableAnnotationComposer,
+      $$OwnAccountTransfersTableCreateCompanionBuilder,
+      $$OwnAccountTransfersTableUpdateCompanionBuilder,
+      (
+        OwnAccountTransfer,
+        BaseReferences<
+          _$SalaryWiseDatabase,
+          $OwnAccountTransfersTable,
+          OwnAccountTransfer
+        >,
+      ),
+      OwnAccountTransfer,
+      PrefetchHooks Function()
+    >;
+typedef $$TransactionAdjustmentsTableCreateCompanionBuilder =
+    TransactionAdjustmentsCompanion Function({
+      Value<int> id,
+      required String adjustmentType,
+      required String originalLedgerType,
+      required int originalLedgerId,
+      required int originalAmountMinor,
+      required int adjustedAmountMinor,
+      required int remainingAmountMinor,
+      Value<String?> reference,
+      required DateTime adjustmentDate,
+      Value<String> status,
+      required String dedupKey,
+      Value<DateTime> createdAt,
+    });
+typedef $$TransactionAdjustmentsTableUpdateCompanionBuilder =
+    TransactionAdjustmentsCompanion Function({
+      Value<int> id,
+      Value<String> adjustmentType,
+      Value<String> originalLedgerType,
+      Value<int> originalLedgerId,
+      Value<int> originalAmountMinor,
+      Value<int> adjustedAmountMinor,
+      Value<int> remainingAmountMinor,
+      Value<String?> reference,
+      Value<DateTime> adjustmentDate,
+      Value<String> status,
+      Value<String> dedupKey,
+      Value<DateTime> createdAt,
+    });
+
+class $$TransactionAdjustmentsTableFilterComposer
+    extends Composer<_$SalaryWiseDatabase, $TransactionAdjustmentsTable> {
+  $$TransactionAdjustmentsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get adjustmentType => $composableBuilder(
+    column: $table.adjustmentType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get originalLedgerType => $composableBuilder(
+    column: $table.originalLedgerType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get originalLedgerId => $composableBuilder(
+    column: $table.originalLedgerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get originalAmountMinor => $composableBuilder(
+    column: $table.originalAmountMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get adjustedAmountMinor => $composableBuilder(
+    column: $table.adjustedAmountMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get remainingAmountMinor => $composableBuilder(
+    column: $table.remainingAmountMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reference => $composableBuilder(
+    column: $table.reference,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get adjustmentDate => $composableBuilder(
+    column: $table.adjustmentDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dedupKey => $composableBuilder(
+    column: $table.dedupKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TransactionAdjustmentsTableOrderingComposer
+    extends Composer<_$SalaryWiseDatabase, $TransactionAdjustmentsTable> {
+  $$TransactionAdjustmentsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get adjustmentType => $composableBuilder(
+    column: $table.adjustmentType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get originalLedgerType => $composableBuilder(
+    column: $table.originalLedgerType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get originalLedgerId => $composableBuilder(
+    column: $table.originalLedgerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get originalAmountMinor => $composableBuilder(
+    column: $table.originalAmountMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get adjustedAmountMinor => $composableBuilder(
+    column: $table.adjustedAmountMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get remainingAmountMinor => $composableBuilder(
+    column: $table.remainingAmountMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reference => $composableBuilder(
+    column: $table.reference,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get adjustmentDate => $composableBuilder(
+    column: $table.adjustmentDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dedupKey => $composableBuilder(
+    column: $table.dedupKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TransactionAdjustmentsTableAnnotationComposer
+    extends Composer<_$SalaryWiseDatabase, $TransactionAdjustmentsTable> {
+  $$TransactionAdjustmentsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get adjustmentType => $composableBuilder(
+    column: $table.adjustmentType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get originalLedgerType => $composableBuilder(
+    column: $table.originalLedgerType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get originalLedgerId => $composableBuilder(
+    column: $table.originalLedgerId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get originalAmountMinor => $composableBuilder(
+    column: $table.originalAmountMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get adjustedAmountMinor => $composableBuilder(
+    column: $table.adjustedAmountMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get remainingAmountMinor => $composableBuilder(
+    column: $table.remainingAmountMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get reference =>
+      $composableBuilder(column: $table.reference, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get adjustmentDate => $composableBuilder(
+    column: $table.adjustmentDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get dedupKey =>
+      $composableBuilder(column: $table.dedupKey, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$TransactionAdjustmentsTableTableManager
+    extends
+        RootTableManager<
+          _$SalaryWiseDatabase,
+          $TransactionAdjustmentsTable,
+          TransactionAdjustment,
+          $$TransactionAdjustmentsTableFilterComposer,
+          $$TransactionAdjustmentsTableOrderingComposer,
+          $$TransactionAdjustmentsTableAnnotationComposer,
+          $$TransactionAdjustmentsTableCreateCompanionBuilder,
+          $$TransactionAdjustmentsTableUpdateCompanionBuilder,
+          (
+            TransactionAdjustment,
+            BaseReferences<
+              _$SalaryWiseDatabase,
+              $TransactionAdjustmentsTable,
+              TransactionAdjustment
+            >,
+          ),
+          TransactionAdjustment,
+          PrefetchHooks Function()
+        > {
+  $$TransactionAdjustmentsTableTableManager(
+    _$SalaryWiseDatabase db,
+    $TransactionAdjustmentsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TransactionAdjustmentsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$TransactionAdjustmentsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$TransactionAdjustmentsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> adjustmentType = const Value.absent(),
+                Value<String> originalLedgerType = const Value.absent(),
+                Value<int> originalLedgerId = const Value.absent(),
+                Value<int> originalAmountMinor = const Value.absent(),
+                Value<int> adjustedAmountMinor = const Value.absent(),
+                Value<int> remainingAmountMinor = const Value.absent(),
+                Value<String?> reference = const Value.absent(),
+                Value<DateTime> adjustmentDate = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String> dedupKey = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => TransactionAdjustmentsCompanion(
+                id: id,
+                adjustmentType: adjustmentType,
+                originalLedgerType: originalLedgerType,
+                originalLedgerId: originalLedgerId,
+                originalAmountMinor: originalAmountMinor,
+                adjustedAmountMinor: adjustedAmountMinor,
+                remainingAmountMinor: remainingAmountMinor,
+                reference: reference,
+                adjustmentDate: adjustmentDate,
+                status: status,
+                dedupKey: dedupKey,
+                createdAt: createdAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String adjustmentType,
+                required String originalLedgerType,
+                required int originalLedgerId,
+                required int originalAmountMinor,
+                required int adjustedAmountMinor,
+                required int remainingAmountMinor,
+                Value<String?> reference = const Value.absent(),
+                required DateTime adjustmentDate,
+                Value<String> status = const Value.absent(),
+                required String dedupKey,
+                Value<DateTime> createdAt = const Value.absent(),
+              }) => TransactionAdjustmentsCompanion.insert(
+                id: id,
+                adjustmentType: adjustmentType,
+                originalLedgerType: originalLedgerType,
+                originalLedgerId: originalLedgerId,
+                originalAmountMinor: originalAmountMinor,
+                adjustedAmountMinor: adjustedAmountMinor,
+                remainingAmountMinor: remainingAmountMinor,
+                reference: reference,
+                adjustmentDate: adjustmentDate,
+                status: status,
+                dedupKey: dedupKey,
+                createdAt: createdAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $TransactionAdjustmentsTable,
+                    TransactionAdjustment
+                  >(table),
+                  BaseReferences<
+                    _$SalaryWiseDatabase,
+                    $TransactionAdjustmentsTable,
+                    TransactionAdjustment
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TransactionAdjustmentsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$SalaryWiseDatabase,
+      $TransactionAdjustmentsTable,
+      TransactionAdjustment,
+      $$TransactionAdjustmentsTableFilterComposer,
+      $$TransactionAdjustmentsTableOrderingComposer,
+      $$TransactionAdjustmentsTableAnnotationComposer,
+      $$TransactionAdjustmentsTableCreateCompanionBuilder,
+      $$TransactionAdjustmentsTableUpdateCompanionBuilder,
+      (
+        TransactionAdjustment,
+        BaseReferences<
+          _$SalaryWiseDatabase,
+          $TransactionAdjustmentsTable,
+          TransactionAdjustment
+        >,
+      ),
+      TransactionAdjustment,
+      PrefetchHooks Function()
+    >;
 
 class $SalaryWiseDatabaseManager {
   final _$SalaryWiseDatabase _db;
@@ -9682,4 +16490,18 @@ class $SalaryWiseDatabaseManager {
       $$SettingsTableTableManager(_db, _db.settings);
   $$PendingOperationsTableTableManager get pendingOperations =>
       $$PendingOperationsTableTableManager(_db, _db.pendingOperations);
+  $$SmsPendingTransactionsTableTableManager get smsPendingTransactions =>
+      $$SmsPendingTransactionsTableTableManager(
+        _db,
+        _db.smsPendingTransactions,
+      );
+  $$SmsDeadLettersTableTableManager get smsDeadLetters =>
+      $$SmsDeadLettersTableTableManager(_db, _db.smsDeadLetters);
+  $$OwnAccountTransfersTableTableManager get ownAccountTransfers =>
+      $$OwnAccountTransfersTableTableManager(_db, _db.ownAccountTransfers);
+  $$TransactionAdjustmentsTableTableManager get transactionAdjustments =>
+      $$TransactionAdjustmentsTableTableManager(
+        _db,
+        _db.transactionAdjustments,
+      );
 }

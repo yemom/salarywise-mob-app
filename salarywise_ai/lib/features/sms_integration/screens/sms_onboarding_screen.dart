@@ -160,8 +160,12 @@ class _SmsOnboardingScreenState extends ConsumerState<SmsOnboardingScreen> {
                   if (_page == _pages.length - 1) ...[
                     const SizedBox(height: 12),
                     TextButton(
+                      onPressed: () => context.push(AppRoute.smsManualImport),
+                      child: const Text('Paste SMS manually (no permission needed)'),
+                    ),
+                    TextButton(
                       onPressed: () => context.pop(),
-                      child: const Text('Not now - I will add transactions manually'),
+                      child: const Text('Not now'),
                     ),
                   ],
                 ],
@@ -177,23 +181,50 @@ class _SmsOnboardingScreenState extends ConsumerState<SmsOnboardingScreen> {
     if (_permissionRequested) return;
     setState(() => _permissionRequested = true);
 
-    final granted = await SmsNativeService.instance.requestPermission();
+    final result = await SmsNativeService.instance.requestPermission();
+    final granted = result['granted'] == true;
     if (granted) {
       await SmsNativeService.instance.setSmsEnabled(true);
     }
     if (!mounted) return;
     await ref.read(smsIntegrationNotifierProvider.notifier).refreshStatus();
+    if (!mounted) return;
     if (granted) {
       context.go(AppRoute.home);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'SMS permission was not granted. You can still add transactions manually, '
-            'or enable SMS integration later from Settings.',
+      final status = result['status']?.toString() ?? 'denied';
+      if (status == 'permanentlyDenied' || status == 'permanentlyDeniedOrRestricted') {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('SMS Permission Denied'),
+            content: const Text(
+              'RECEIVE_SMS was denied. You can enable it in Android App Settings, '
+              'or continue using SalaryWise with Manual SMS import and manual entry.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Use Manual Entry'),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  Navigator.pop(ctx);
+                  await SmsNativeService.instance.openAppSettings();
+                },
+                child: const Text('Open Settings'),
+              ),
+            ],
           ),
-        ),
-      );
+        );
+        if (!mounted) return;
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+            'SMS permission was not granted. You can still add transactions manually or paste SMS.',
+          ),
+        ));
+      }
       context.go(AppRoute.home);
     }
   }

@@ -19,6 +19,8 @@ class Expenses extends Table {
 
   BoolColumn get isRecurring => boolean().withDefault(const Constant(false))();
 
+  TextColumn get dedupKey => text().nullable()();
+
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 
   @override

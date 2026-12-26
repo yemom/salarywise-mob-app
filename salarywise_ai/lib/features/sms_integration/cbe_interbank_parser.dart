@@ -7,6 +7,17 @@ import 'sms_parser.dart';
 /// Important: notification format != originating bank proof. The receipt host
 /// awashpay.awashbank.com (if present) is metadata only.
 class CbeInterbankParser implements FinancialSmsParser {
+  static const Set<String> _knownAwashSenderIds = {
+    'awashbank',
+    'awash bank',
+    'awash',
+    'awashpay',
+  };
+
+  static bool _isKnownAwashSender(String sender) {
+    final normalized = sender.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    return _knownAwashSenderIds.contains(normalized);
+  }
   CbeInterbankParser({IdentityResolver? identityResolver})
       : _identity = identityResolver ?? const IdentityResolver();
 
@@ -44,12 +55,14 @@ class CbeInterbankParser implements FinancialSmsParser {
 
   @override
   bool supports(String sender, String message) {
+    // Verified Awash senders are handled by the dedicated AwashBankParser.
+    if (_isKnownAwashSender(sender)) return false;
     final lower = message.toLowerCase();
     return lower.contains('transferred to other bank') && lower.contains('etb');
   }
 
   @override
-  ParsedSmsTransaction? parse(String sender, String message) {
+  ParsedSmsTransaction? parse(String sender, String message, {DateTime? receivedAt}) {
     final m = _pattern.firstMatch(message);
     if (m == null) return null;
 
@@ -92,7 +105,7 @@ class CbeInterbankParser implements FinancialSmsParser {
       currency: currency,
       direction: SmsTransactionDirection.debit,
       type: SmsTransactionType.moneyTransfer,
-      transactionDate: DateTime.now(),
+      transactionDate: receivedAt ?? DateTime.now(),
       accountOwner: owner ?? greetingName,
       destinationAccount: destinationAccount,
       counterpartyName: counterparty,

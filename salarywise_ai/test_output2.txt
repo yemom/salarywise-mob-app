@@ -1,0 +1,17 @@
+﻿00:00 +0: loading D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart
+00:00 +0: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Real SMS fixtures Format A - Telebirr outgoing transfer
+00:00 +1: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Real SMS fixtures Format B - CBE outgoing account transfer
+00:00 +2: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Real SMS fixtures Format C - CBE interbank outgoing (AwashPay notification format)
+00:00 +3: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Real SMS fixtures Format D - Telebirr incoming transfer from CBE
+00:00 +4: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Real SMS fixtures Format E - CBE incoming transfer
+00:00 +5: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: IdentityResolver treats Dear Customer as generic
+00:00 +6: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: IdentityResolver extracts real greeting name
+00:00 +7: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: IdentityResolver matches profile name variations without hardcoding
+00:00 +8: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Negative cases OTP is not a financial transaction
+00:00 +9: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Negative cases unknown sender/message not supported
+00:00 +10: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Negative cases conflicting totals fail validation (CBE)
+00:00 +11: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_real_fixtures_test.dart: Negative cases CBE interbank parser ignores non-matching messages
+00:01 +12: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_db_confirmation_test.dart: atomic confirm inserts ledger once and is idempotent
+00:01 +13: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_db_confirmation_test.dart: duplicate reference/amount/direction does not insert second ledger row
+00:01 +14: D:/AAiT PROJECTS/salary managment/salarywise_ai/test/sms_db_confirmation_test.dart: own-account transfer no-impact confirms without ledger insert
+00:01 +15: All tests passed!
