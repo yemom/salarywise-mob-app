@@ -142,6 +142,28 @@ class SettingsScreen extends ConsumerWidget {
                     ],
                   ),
                 ),
+                const SectionHeader(title: 'SMS Integration'),
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      ListTile(
+                        leading: const Icon(Icons.sms_outlined),
+                        title: const Text('SMS transaction detection'),
+                        subtitle: const Text(
+                            'Auto-detect Telebirr and bank transactions from SMS'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/sms-integration'),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.inbox_outlined),
+                        title: const Text('Review pending SMS transactions'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/sms-review'),
+                      ),
+                    ],
+                  ),
+                ),
                 const SectionHeader(title: 'Sync & server'),
                 AppCard(
                   padding: EdgeInsets.zero,

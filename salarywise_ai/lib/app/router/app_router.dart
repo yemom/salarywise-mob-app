@@ -27,6 +27,9 @@ import '../../features/savings/screens/savings_goals_screen.dart';
 import '../../features/savings/screens/savings_screen.dart';
 import '../../features/settings/screens/settings_screen.dart';
 import '../../features/shell/main_shell.dart';
+import '../../features/sms_integration/screens/sms_integration_screen.dart';
+import '../../features/sms_integration/screens/sms_onboarding_screen.dart';
+import '../../features/sms_integration/screens/sms_review_screen.dart';
 import '../../features/splash/splash_screen.dart';
 import '../../features/transactions/screens/transaction_history_screen.dart';
 import '../../core/database/salarywise_database.dart';
@@ -69,6 +72,9 @@ abstract class AppRoute {
   static const String reports = '/reports';
   static const String notifications = '/notifications';
   static const String settings = '/settings';
+  static const String smsIntegration = '/sms-integration';
+  static const String smsOnboarding = '/sms-onboarding';
+  static const String smsReview = '/sms-review';
 }
 
 /// Bridging listenable so GoRouter refreshes when the session changes.
@@ -213,6 +219,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: AppRoute.settings,
           builder: (context, state) => const SettingsScreen()),
+      GoRoute(
+          path: AppRoute.smsIntegration,
+          builder: (context, state) => const SmsIntegrationScreen()),
+      GoRoute(
+          path: AppRoute.smsOnboarding,
+          builder: (context, state) => const SmsOnboardingScreen()),
+      GoRoute(
+          path: AppRoute.smsReview,
+          builder: (context, state) => const SmsReviewScreen()),
     ],
   );
 

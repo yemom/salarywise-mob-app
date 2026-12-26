@@ -6,7 +6,7 @@ tags:
 - git
 - hotspot
 created: 2026-12-24
-updated: 2026-12-24
+updated: 2026-12-25
 filenames:
 - salarywise_ai/lib/features/auth/screens/pin_screen.dart
 links: []
@@ -14,7 +14,7 @@ kind: code
 status: proposed
 superseded_by: null
 deprecated_at: null
-review_after: 2026-12-24
+review_after: 2026-12-25
 source_chat_id: null
 created_at: 2026-12-24T12:53:21.549801100+00:00
 summary: null
