@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:salarywise_ai/app/router/app_router.dart';
@@ -13,6 +15,8 @@ import 'package:salarywise_ai/core/services/connectivity_service.dart';
 import 'package:salarywise_ai/core/services/database_service.dart';
 import 'package:salarywise_ai/core/services/notification_service.dart';
 import 'package:salarywise_ai/core/security/pin_service.dart';
+import 'package:salarywise_ai/features/auth/providers/auth_providers.dart';
+import 'package:salarywise_ai/features/auth/session_controller.dart';
 import 'package:salarywise_ai/features/sms_integration/sms_integration_service.dart';
 
 /// Root application widget.
@@ -28,10 +32,10 @@ class _SalaryWiseAppState extends ConsumerState<SalaryWiseApp> with WidgetsBindi
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // Initialize SMS integration listener (no-op if disabled or unsupported).
+    // Initialize SMS integration listener and run startup permission/sync check.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(smsIntegrationServiceProvider);
-      ref.read(smsIntegrationNotifierProvider.notifier).refreshStatus();
+      unawaited(ref.read(appLockProvider.notifier).load());
+      unawaited(ref.read(smsIntegrationServiceProvider).runStartupSyncIfPermitted());
     });
   }
 
@@ -43,10 +47,24 @@ class _SalaryWiseAppState extends ConsumerState<SalaryWiseApp> with WidgetsBindi
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      // Recover SMS messages persisted while app was backgrounded/terminated.
-      try { ref.read(smsIntegrationServiceProvider).drainNow(); } catch (_) {}
-      try { ref.read(smsIntegrationNotifierProvider.notifier).refreshStatus(); } catch (_) {}
+    if (state == AppLifecycleState.paused) {
+      try {
+        ref.read(appLockProvider.notifier).handleAppPaused();
+      } catch (_) {}
+    } else if (state == AppLifecycleState.resumed) {
+      try {
+        final shouldLock = ref.read(appLockProvider.notifier).handleAppResumed();
+        if (shouldLock) {
+          ref.read(sessionProvider.notifier).lock();
+        }
+      } catch (_) {}
+      // Recover SMS messages persisted while app was backgrounded/terminated
+      // and detect any permission changes made in Android Settings.
+      try {
+        unawaited(
+          ref.read(smsIntegrationServiceProvider).runStartupSyncIfPermitted(),
+        );
+      } catch (_) {}
     }
   }
 

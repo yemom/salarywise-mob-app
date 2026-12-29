@@ -30,6 +30,12 @@ class FinancialAnalysis extends Table {
 
   TextColumn get analysisSummary => text().nullable()();
 
+  DateTimeColumn get lastAnalyzedTransactionAt => dateTime().nullable()();
+
+  IntColumn get analysisVersion => integer().withDefault(const Constant(1))();
+
+  DateTimeColumn get nextScheduledAnalysisAt => dateTime().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

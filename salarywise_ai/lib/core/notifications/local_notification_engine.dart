@@ -47,6 +47,10 @@ class LocalNotificationEngine {
   }) async {
     if (!notificationsEnabled) return const [];
 
+    final settingsRows = await _db.getAllSettings();
+    final settings = settingsRows.isEmpty ? null : settingsRows.first;
+    final showAmounts = settings?.showAmountsInNotifications ?? false;
+
     final generated = <LocalAlert>[];
     final snapshot = analysis.snapshot;
     final forecast = analysis.forecast;
@@ -82,7 +86,9 @@ class LocalNotificationEngine {
           await _notificationService.show(
             id: rowId,
             title: alert.title,
-            body: alert.message,
+            body: showAmounts
+                ? alert.message
+                : maskSensitivePreview(alert.message, context.currencyCode),
             channelId: alert.channelId,
           );
           generated.add(alert);
@@ -197,8 +203,6 @@ class LocalNotificationEngine {
     }
 
     // Persist + show, respecting deduplication, disabled categories, and quiet hours.
-    final settingsRows = await _db.getAllSettings();
-    final settings = settingsRows.isEmpty ? null : settingsRows.first;
     final disabledCategories = _parseDisabledCategories(
         settings?.disabledNotificationCategories);
     final inQuietHours = _isQuietHours(
@@ -223,16 +227,34 @@ class LocalNotificationEngine {
       ));
 
       if (!inQuietHours) {
+        final previewBody = showAmounts
+            ? alert.message
+            : maskSensitivePreview(alert.message, context.currencyCode);
         await _notificationService.show(
           id: rowId,
           title: alert.title,
-          body: alert.message,
+          body: previewBody,
           channelId: alert.channelId,
         );
       }
       generated.add(alert);
     }
     return generated;
+  }
+
+  /// Masks exact monetary amounts for lock-screen privacy when
+  /// [Settings.showAmountsInNotifications] is false.
+  static String maskSensitivePreview(String message, String currencyCode) {
+    final escaped = RegExp.escape(currencyCode);
+    return message
+        .replaceAll(
+          RegExp('$escaped\\s*[\\d,]+(?:\\.\\d{1,2})?', caseSensitive: false),
+          '$currencyCode •••',
+        )
+        .replaceAll(
+          RegExp('[\\d,]+(?:\\.\\d{1,2})?\\s*$escaped', caseSensitive: false),
+          '••• $currencyCode',
+        );
   }
 
   static Set<String> _parseDisabledCategories(String? raw) {

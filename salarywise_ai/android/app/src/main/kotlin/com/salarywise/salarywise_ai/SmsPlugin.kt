@@ -285,9 +285,10 @@ class SmsPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler,
                     result.error("PERMISSION_DENIED", "READ_SMS permission not granted", null)
                     return
                 }
-                val limit = (call.argument<Int>("limit") ?: 300).coerceIn(1, 1000)
+                val limit = (call.argument<Int>("limit") ?: 300).coerceIn(1, 2000)
                 val sinceMs = (call.argument<Number>("sinceMs")?.toLong()) ?: 0L
-                result.success(readInboxMessages(ctx, limit, sinceMs))
+                val ascending = call.argument<Boolean>("ascending") ?: false
+                result.success(readInboxMessages(ctx, limit, sinceMs, ascending))
             }
             "openAppSettings" -> {
                 val ctx = applicationContext
@@ -310,13 +311,14 @@ class SmsPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler,
         }
     }
 
-    private fun readInboxMessages(context: Context, limit: Int, sinceMs: Long): List<Map<String, Any>> {
+    private fun readInboxMessages(context: Context, limit: Int, sinceMs: Long, ascending: Boolean = false): List<Map<String, Any>> {
         val out = mutableListOf<Map<String, Any>>()
         val uri = Uri.parse("content://sms/inbox")
         val projection = arrayOf("_id", "address", "body", "date")
         val selection = if (sinceMs > 0) "date>=?" else null
         val selectionArgs = if (sinceMs > 0) arrayOf(sinceMs.toString()) else null
-        val cursor = context.contentResolver.query(uri, projection, selection, selectionArgs, "date DESC") ?: return out
+        val sortOrder = if (ascending) "date ASC" else "date DESC"
+        val cursor = context.contentResolver.query(uri, projection, selection, selectionArgs, sortOrder) ?: return out
         cursor.use {
             val idIdx = it.getColumnIndex("_id")
             val addrIdx = it.getColumnIndex("address")

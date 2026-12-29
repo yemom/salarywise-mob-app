@@ -185,6 +185,12 @@ class _SmsOnboardingScreenState extends ConsumerState<SmsOnboardingScreen> {
     final granted = result['granted'] == true;
     if (granted) {
       await SmsNativeService.instance.setSmsEnabled(true);
+      final readResult = await SmsNativeService.instance.requestReadInboxPermission();
+      final readGranted = readResult['canReadInbox'] == true || readResult['granted'] == true;
+      if (readGranted) {
+        // Trigger initial batched inbox sync in background without blocking navigation.
+        ref.read(smsIntegrationServiceProvider).syncInbox();
+      }
     }
     if (!mounted) return;
     await ref.read(smsIntegrationNotifierProvider.notifier).refreshStatus();

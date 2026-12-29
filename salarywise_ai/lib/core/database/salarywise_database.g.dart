@@ -3618,6 +3618,40 @@ class $FinancialAnalysisTable extends FinancialAnalysis
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _lastAnalyzedTransactionAtMeta =
+      const VerificationMeta('lastAnalyzedTransactionAt');
+  @override
+  late final GeneratedColumn<DateTime> lastAnalyzedTransactionAt =
+      GeneratedColumn<DateTime>(
+        'last_analyzed_transaction_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _analysisVersionMeta = const VerificationMeta(
+    'analysisVersion',
+  );
+  @override
+  late final GeneratedColumn<int> analysisVersion = GeneratedColumn<int>(
+    'analysis_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _nextScheduledAnalysisAtMeta =
+      const VerificationMeta('nextScheduledAnalysisAt');
+  @override
+  late final GeneratedColumn<DateTime> nextScheduledAnalysisAt =
+      GeneratedColumn<DateTime>(
+        'next_scheduled_analysis_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3634,6 +3668,9 @@ class $FinancialAnalysisTable extends FinancialAnalysis
     savingsRecommendation,
     financialRiskLevel,
     analysisSummary,
+    lastAnalyzedTransactionAt,
+    analysisVersion,
+    nextScheduledAnalysisAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3782,6 +3819,33 @@ class $FinancialAnalysisTable extends FinancialAnalysis
         ),
       );
     }
+    if (data.containsKey('last_analyzed_transaction_at')) {
+      context.handle(
+        _lastAnalyzedTransactionAtMeta,
+        lastAnalyzedTransactionAt.isAcceptableOrUnknown(
+          data['last_analyzed_transaction_at']!,
+          _lastAnalyzedTransactionAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('analysis_version')) {
+      context.handle(
+        _analysisVersionMeta,
+        analysisVersion.isAcceptableOrUnknown(
+          data['analysis_version']!,
+          _analysisVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('next_scheduled_analysis_at')) {
+      context.handle(
+        _nextScheduledAnalysisAtMeta,
+        nextScheduledAnalysisAt.isAcceptableOrUnknown(
+          data['next_scheduled_analysis_at']!,
+          _nextScheduledAnalysisAtMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3847,6 +3911,18 @@ class $FinancialAnalysisTable extends FinancialAnalysis
         DriftSqlType.string,
         data['${effectivePrefix}analysis_summary'],
       ),
+      lastAnalyzedTransactionAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_analyzed_transaction_at'],
+      ),
+      analysisVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}analysis_version'],
+      )!,
+      nextScheduledAnalysisAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}next_scheduled_analysis_at'],
+      ),
     );
   }
 
@@ -3872,6 +3948,9 @@ class FinancialAnalysi extends DataClass
   final String? savingsRecommendation;
   final String financialRiskLevel;
   final String? analysisSummary;
+  final DateTime? lastAnalyzedTransactionAt;
+  final int analysisVersion;
+  final DateTime? nextScheduledAnalysisAt;
   const FinancialAnalysi({
     required this.id,
     required this.analysisDate,
@@ -3887,6 +3966,9 @@ class FinancialAnalysi extends DataClass
     this.savingsRecommendation,
     required this.financialRiskLevel,
     this.analysisSummary,
+    this.lastAnalyzedTransactionAt,
+    required this.analysisVersion,
+    this.nextScheduledAnalysisAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3913,6 +3995,17 @@ class FinancialAnalysi extends DataClass
     if (!nullToAbsent || analysisSummary != null) {
       map['analysis_summary'] = Variable<String>(analysisSummary);
     }
+    if (!nullToAbsent || lastAnalyzedTransactionAt != null) {
+      map['last_analyzed_transaction_at'] = Variable<DateTime>(
+        lastAnalyzedTransactionAt,
+      );
+    }
+    map['analysis_version'] = Variable<int>(analysisVersion);
+    if (!nullToAbsent || nextScheduledAnalysisAt != null) {
+      map['next_scheduled_analysis_at'] = Variable<DateTime>(
+        nextScheduledAnalysisAt,
+      );
+    }
     return map;
   }
 
@@ -3938,6 +4031,14 @@ class FinancialAnalysi extends DataClass
       analysisSummary: analysisSummary == null && nullToAbsent
           ? const Value.absent()
           : Value(analysisSummary),
+      lastAnalyzedTransactionAt:
+          lastAnalyzedTransactionAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastAnalyzedTransactionAt),
+      analysisVersion: Value(analysisVersion),
+      nextScheduledAnalysisAt: nextScheduledAnalysisAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextScheduledAnalysisAt),
     );
   }
 
@@ -3971,6 +4072,13 @@ class FinancialAnalysi extends DataClass
         json['financialRiskLevel'],
       ),
       analysisSummary: serializer.fromJson<String?>(json['analysisSummary']),
+      lastAnalyzedTransactionAt: serializer.fromJson<DateTime?>(
+        json['lastAnalyzedTransactionAt'],
+      ),
+      analysisVersion: serializer.fromJson<int>(json['analysisVersion']),
+      nextScheduledAnalysisAt: serializer.fromJson<DateTime?>(
+        json['nextScheduledAnalysisAt'],
+      ),
     );
   }
   @override
@@ -3995,6 +4103,13 @@ class FinancialAnalysi extends DataClass
       ),
       'financialRiskLevel': serializer.toJson<String>(financialRiskLevel),
       'analysisSummary': serializer.toJson<String?>(analysisSummary),
+      'lastAnalyzedTransactionAt': serializer.toJson<DateTime?>(
+        lastAnalyzedTransactionAt,
+      ),
+      'analysisVersion': serializer.toJson<int>(analysisVersion),
+      'nextScheduledAnalysisAt': serializer.toJson<DateTime?>(
+        nextScheduledAnalysisAt,
+      ),
     };
   }
 
@@ -4013,6 +4128,9 @@ class FinancialAnalysi extends DataClass
     Value<String?> savingsRecommendation = const Value.absent(),
     String? financialRiskLevel,
     Value<String?> analysisSummary = const Value.absent(),
+    Value<DateTime?> lastAnalyzedTransactionAt = const Value.absent(),
+    int? analysisVersion,
+    Value<DateTime?> nextScheduledAnalysisAt = const Value.absent(),
   }) => FinancialAnalysi(
     id: id ?? this.id,
     analysisDate: analysisDate ?? this.analysisDate,
@@ -4034,6 +4152,13 @@ class FinancialAnalysi extends DataClass
     analysisSummary: analysisSummary.present
         ? analysisSummary.value
         : this.analysisSummary,
+    lastAnalyzedTransactionAt: lastAnalyzedTransactionAt.present
+        ? lastAnalyzedTransactionAt.value
+        : this.lastAnalyzedTransactionAt,
+    analysisVersion: analysisVersion ?? this.analysisVersion,
+    nextScheduledAnalysisAt: nextScheduledAnalysisAt.present
+        ? nextScheduledAnalysisAt.value
+        : this.nextScheduledAnalysisAt,
   );
   FinancialAnalysi copyWithCompanion(FinancialAnalysisCompanion data) {
     return FinancialAnalysi(
@@ -4075,6 +4200,15 @@ class FinancialAnalysi extends DataClass
       analysisSummary: data.analysisSummary.present
           ? data.analysisSummary.value
           : this.analysisSummary,
+      lastAnalyzedTransactionAt: data.lastAnalyzedTransactionAt.present
+          ? data.lastAnalyzedTransactionAt.value
+          : this.lastAnalyzedTransactionAt,
+      analysisVersion: data.analysisVersion.present
+          ? data.analysisVersion.value
+          : this.analysisVersion,
+      nextScheduledAnalysisAt: data.nextScheduledAnalysisAt.present
+          ? data.nextScheduledAnalysisAt.value
+          : this.nextScheduledAnalysisAt,
     );
   }
 
@@ -4094,7 +4228,10 @@ class FinancialAnalysi extends DataClass
           ..write('predictedDepletionDate: $predictedDepletionDate, ')
           ..write('savingsRecommendation: $savingsRecommendation, ')
           ..write('financialRiskLevel: $financialRiskLevel, ')
-          ..write('analysisSummary: $analysisSummary')
+          ..write('analysisSummary: $analysisSummary, ')
+          ..write('lastAnalyzedTransactionAt: $lastAnalyzedTransactionAt, ')
+          ..write('analysisVersion: $analysisVersion, ')
+          ..write('nextScheduledAnalysisAt: $nextScheduledAnalysisAt')
           ..write(')'))
         .toString();
   }
@@ -4115,6 +4252,9 @@ class FinancialAnalysi extends DataClass
     savingsRecommendation,
     financialRiskLevel,
     analysisSummary,
+    lastAnalyzedTransactionAt,
+    analysisVersion,
+    nextScheduledAnalysisAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -4133,7 +4273,10 @@ class FinancialAnalysi extends DataClass
           other.predictedDepletionDate == this.predictedDepletionDate &&
           other.savingsRecommendation == this.savingsRecommendation &&
           other.financialRiskLevel == this.financialRiskLevel &&
-          other.analysisSummary == this.analysisSummary);
+          other.analysisSummary == this.analysisSummary &&
+          other.lastAnalyzedTransactionAt == this.lastAnalyzedTransactionAt &&
+          other.analysisVersion == this.analysisVersion &&
+          other.nextScheduledAnalysisAt == this.nextScheduledAnalysisAt);
 }
 
 class FinancialAnalysisCompanion extends UpdateCompanion<FinancialAnalysi> {
@@ -4151,6 +4294,9 @@ class FinancialAnalysisCompanion extends UpdateCompanion<FinancialAnalysi> {
   final Value<String?> savingsRecommendation;
   final Value<String> financialRiskLevel;
   final Value<String?> analysisSummary;
+  final Value<DateTime?> lastAnalyzedTransactionAt;
+  final Value<int> analysisVersion;
+  final Value<DateTime?> nextScheduledAnalysisAt;
   const FinancialAnalysisCompanion({
     this.id = const Value.absent(),
     this.analysisDate = const Value.absent(),
@@ -4166,6 +4312,9 @@ class FinancialAnalysisCompanion extends UpdateCompanion<FinancialAnalysi> {
     this.savingsRecommendation = const Value.absent(),
     this.financialRiskLevel = const Value.absent(),
     this.analysisSummary = const Value.absent(),
+    this.lastAnalyzedTransactionAt = const Value.absent(),
+    this.analysisVersion = const Value.absent(),
+    this.nextScheduledAnalysisAt = const Value.absent(),
   });
   FinancialAnalysisCompanion.insert({
     this.id = const Value.absent(),
@@ -4182,6 +4331,9 @@ class FinancialAnalysisCompanion extends UpdateCompanion<FinancialAnalysi> {
     this.savingsRecommendation = const Value.absent(),
     required String financialRiskLevel,
     this.analysisSummary = const Value.absent(),
+    this.lastAnalyzedTransactionAt = const Value.absent(),
+    this.analysisVersion = const Value.absent(),
+    this.nextScheduledAnalysisAt = const Value.absent(),
   }) : periodStart = Value(periodStart),
        periodEnd = Value(periodEnd),
        totalIncome = Value(totalIncome),
@@ -4206,6 +4358,9 @@ class FinancialAnalysisCompanion extends UpdateCompanion<FinancialAnalysi> {
     Expression<String>? savingsRecommendation,
     Expression<String>? financialRiskLevel,
     Expression<String>? analysisSummary,
+    Expression<DateTime>? lastAnalyzedTransactionAt,
+    Expression<int>? analysisVersion,
+    Expression<DateTime>? nextScheduledAnalysisAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4227,6 +4382,11 @@ class FinancialAnalysisCompanion extends UpdateCompanion<FinancialAnalysi> {
       if (financialRiskLevel != null)
         'financial_risk_level': financialRiskLevel,
       if (analysisSummary != null) 'analysis_summary': analysisSummary,
+      if (lastAnalyzedTransactionAt != null)
+        'last_analyzed_transaction_at': lastAnalyzedTransactionAt,
+      if (analysisVersion != null) 'analysis_version': analysisVersion,
+      if (nextScheduledAnalysisAt != null)
+        'next_scheduled_analysis_at': nextScheduledAnalysisAt,
     });
   }
 
@@ -4245,6 +4405,9 @@ class FinancialAnalysisCompanion extends UpdateCompanion<FinancialAnalysi> {
     Value<String?>? savingsRecommendation,
     Value<String>? financialRiskLevel,
     Value<String?>? analysisSummary,
+    Value<DateTime?>? lastAnalyzedTransactionAt,
+    Value<int>? analysisVersion,
+    Value<DateTime?>? nextScheduledAnalysisAt,
   }) {
     return FinancialAnalysisCompanion(
       id: id ?? this.id,
@@ -4263,6 +4426,11 @@ class FinancialAnalysisCompanion extends UpdateCompanion<FinancialAnalysi> {
           savingsRecommendation ?? this.savingsRecommendation,
       financialRiskLevel: financialRiskLevel ?? this.financialRiskLevel,
       analysisSummary: analysisSummary ?? this.analysisSummary,
+      lastAnalyzedTransactionAt:
+          lastAnalyzedTransactionAt ?? this.lastAnalyzedTransactionAt,
+      analysisVersion: analysisVersion ?? this.analysisVersion,
+      nextScheduledAnalysisAt:
+          nextScheduledAnalysisAt ?? this.nextScheduledAnalysisAt,
     );
   }
 
@@ -4315,6 +4483,19 @@ class FinancialAnalysisCompanion extends UpdateCompanion<FinancialAnalysi> {
     if (analysisSummary.present) {
       map['analysis_summary'] = Variable<String>(analysisSummary.value);
     }
+    if (lastAnalyzedTransactionAt.present) {
+      map['last_analyzed_transaction_at'] = Variable<DateTime>(
+        lastAnalyzedTransactionAt.value,
+      );
+    }
+    if (analysisVersion.present) {
+      map['analysis_version'] = Variable<int>(analysisVersion.value);
+    }
+    if (nextScheduledAnalysisAt.present) {
+      map['next_scheduled_analysis_at'] = Variable<DateTime>(
+        nextScheduledAnalysisAt.value,
+      );
+    }
     return map;
   }
 
@@ -4334,7 +4515,10 @@ class FinancialAnalysisCompanion extends UpdateCompanion<FinancialAnalysi> {
           ..write('predictedDepletionDate: $predictedDepletionDate, ')
           ..write('savingsRecommendation: $savingsRecommendation, ')
           ..write('financialRiskLevel: $financialRiskLevel, ')
-          ..write('analysisSummary: $analysisSummary')
+          ..write('analysisSummary: $analysisSummary, ')
+          ..write('lastAnalyzedTransactionAt: $lastAnalyzedTransactionAt, ')
+          ..write('analysisVersion: $analysisVersion, ')
+          ..write('nextScheduledAnalysisAt: $nextScheduledAnalysisAt')
           ..write(')'))
         .toString();
   }
@@ -4895,6 +5079,193 @@ class $SettingsTable extends Settings with TableInfo<$SettingsTable, Setting> {
         requiredDuringInsert: false,
         defaultValue: const Constant('[]'),
       );
+  static const VerificationMeta _smsSyncCheckpointMsMeta =
+      const VerificationMeta('smsSyncCheckpointMs');
+  @override
+  late final GeneratedColumn<int> smsSyncCheckpointMs = GeneratedColumn<int>(
+    'sms_sync_checkpoint_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastSmsSyncAtMeta = const VerificationMeta(
+    'lastSmsSyncAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastSmsSyncAt =
+      GeneratedColumn<DateTime>(
+        'last_sms_sync_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _lastSmsImportedCountMeta =
+      const VerificationMeta('lastSmsImportedCount');
+  @override
+  late final GeneratedColumn<int> lastSmsImportedCount = GeneratedColumn<int>(
+    'last_sms_imported_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastSmsSkippedCountMeta =
+      const VerificationMeta('lastSmsSkippedCount');
+  @override
+  late final GeneratedColumn<int> lastSmsSkippedCount = GeneratedColumn<int>(
+    'last_sms_skipped_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastSmsReviewCountMeta =
+      const VerificationMeta('lastSmsReviewCount');
+  @override
+  late final GeneratedColumn<int> lastSmsReviewCount = GeneratedColumn<int>(
+    'last_sms_review_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _showAmountsInNotificationsMeta =
+      const VerificationMeta('showAmountsInNotifications');
+  @override
+  late final GeneratedColumn<bool> showAmountsInNotifications =
+      GeneratedColumn<bool>(
+        'show_amounts_in_notifications',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("show_amounts_in_notifications" IN (0, 1))',
+        ),
+        defaultValue: const Constant(false),
+      );
+  static const VerificationMeta _smsLookbackDaysMeta = const VerificationMeta(
+    'smsLookbackDays',
+  );
+  @override
+  late final GeneratedColumn<int> smsLookbackDays = GeneratedColumn<int>(
+    'sms_lookback_days',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(90),
+  );
+  static const VerificationMeta _smsPermissionPromptDismissedMeta =
+      const VerificationMeta('smsPermissionPromptDismissed');
+  @override
+  late final GeneratedColumn<bool> smsPermissionPromptDismissed =
+      GeneratedColumn<bool>(
+        'sms_permission_prompt_dismissed',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("sms_permission_prompt_dismissed" IN (0, 1))',
+        ),
+        defaultValue: const Constant(false),
+      );
+  static const VerificationMeta _autoConfirmOutgoingExpensesMeta =
+      const VerificationMeta('autoConfirmOutgoingExpenses');
+  @override
+  late final GeneratedColumn<bool> autoConfirmOutgoingExpenses =
+      GeneratedColumn<bool>(
+        'auto_confirm_outgoing_expenses',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("auto_confirm_outgoing_expenses" IN (0, 1))',
+        ),
+        defaultValue: const Constant(true),
+      );
+  static const VerificationMeta _autoConfirmIncomingTransactionsMeta =
+      const VerificationMeta('autoConfirmIncomingTransactions');
+  @override
+  late final GeneratedColumn<bool> autoConfirmIncomingTransactions =
+      GeneratedColumn<bool>(
+        'auto_confirm_incoming_transactions',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("auto_confirm_incoming_transactions" IN (0, 1))',
+        ),
+        defaultValue: const Constant(true),
+      );
+  static const VerificationMeta _autoClassifyInternalTransfersMeta =
+      const VerificationMeta('autoClassifyInternalTransfers');
+  @override
+  late final GeneratedColumn<bool> autoClassifyInternalTransfers =
+      GeneratedColumn<bool>(
+        'auto_classify_internal_transfers',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("auto_classify_internal_transfers" IN (0, 1))',
+        ),
+        defaultValue: const Constant(true),
+      );
+  static const VerificationMeta _sendUncertainToAttentionMeta =
+      const VerificationMeta('sendUncertainToAttention');
+  @override
+  late final GeneratedColumn<bool> sendUncertainToAttention =
+      GeneratedColumn<bool>(
+        'send_uncertain_to_attention',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("send_uncertain_to_attention" IN (0, 1))',
+        ),
+        defaultValue: const Constant(true),
+      );
+  static const VerificationMeta _notifyOnAutoConfirmMeta =
+      const VerificationMeta('notifyOnAutoConfirm');
+  @override
+  late final GeneratedColumn<bool> notifyOnAutoConfirm = GeneratedColumn<bool>(
+    'notify_on_auto_confirm',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("notify_on_auto_confirm" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _notifyOnAttentionMeta = const VerificationMeta(
+    'notifyOnAttention',
+  );
+  @override
+  late final GeneratedColumn<bool> notifyOnAttention = GeneratedColumn<bool>(
+    'notify_on_attention',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("notify_on_attention" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4909,6 +5280,20 @@ class $SettingsTable extends Settings with TableInfo<$SettingsTable, Setting> {
     quietHoursStart,
     quietHoursEnd,
     disabledNotificationCategories,
+    smsSyncCheckpointMs,
+    lastSmsSyncAt,
+    lastSmsImportedCount,
+    lastSmsSkippedCount,
+    lastSmsReviewCount,
+    showAmountsInNotifications,
+    smsLookbackDays,
+    smsPermissionPromptDismissed,
+    autoConfirmOutgoingExpenses,
+    autoConfirmIncomingTransactions,
+    autoClassifyInternalTransfers,
+    sendUncertainToAttention,
+    notifyOnAutoConfirm,
+    notifyOnAttention,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5018,6 +5403,132 @@ class $SettingsTable extends Settings with TableInfo<$SettingsTable, Setting> {
         ),
       );
     }
+    if (data.containsKey('sms_sync_checkpoint_ms')) {
+      context.handle(
+        _smsSyncCheckpointMsMeta,
+        smsSyncCheckpointMs.isAcceptableOrUnknown(
+          data['sms_sync_checkpoint_ms']!,
+          _smsSyncCheckpointMsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_sms_sync_at')) {
+      context.handle(
+        _lastSmsSyncAtMeta,
+        lastSmsSyncAt.isAcceptableOrUnknown(
+          data['last_sms_sync_at']!,
+          _lastSmsSyncAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_sms_imported_count')) {
+      context.handle(
+        _lastSmsImportedCountMeta,
+        lastSmsImportedCount.isAcceptableOrUnknown(
+          data['last_sms_imported_count']!,
+          _lastSmsImportedCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_sms_skipped_count')) {
+      context.handle(
+        _lastSmsSkippedCountMeta,
+        lastSmsSkippedCount.isAcceptableOrUnknown(
+          data['last_sms_skipped_count']!,
+          _lastSmsSkippedCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_sms_review_count')) {
+      context.handle(
+        _lastSmsReviewCountMeta,
+        lastSmsReviewCount.isAcceptableOrUnknown(
+          data['last_sms_review_count']!,
+          _lastSmsReviewCountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('show_amounts_in_notifications')) {
+      context.handle(
+        _showAmountsInNotificationsMeta,
+        showAmountsInNotifications.isAcceptableOrUnknown(
+          data['show_amounts_in_notifications']!,
+          _showAmountsInNotificationsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sms_lookback_days')) {
+      context.handle(
+        _smsLookbackDaysMeta,
+        smsLookbackDays.isAcceptableOrUnknown(
+          data['sms_lookback_days']!,
+          _smsLookbackDaysMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sms_permission_prompt_dismissed')) {
+      context.handle(
+        _smsPermissionPromptDismissedMeta,
+        smsPermissionPromptDismissed.isAcceptableOrUnknown(
+          data['sms_permission_prompt_dismissed']!,
+          _smsPermissionPromptDismissedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('auto_confirm_outgoing_expenses')) {
+      context.handle(
+        _autoConfirmOutgoingExpensesMeta,
+        autoConfirmOutgoingExpenses.isAcceptableOrUnknown(
+          data['auto_confirm_outgoing_expenses']!,
+          _autoConfirmOutgoingExpensesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('auto_confirm_incoming_transactions')) {
+      context.handle(
+        _autoConfirmIncomingTransactionsMeta,
+        autoConfirmIncomingTransactions.isAcceptableOrUnknown(
+          data['auto_confirm_incoming_transactions']!,
+          _autoConfirmIncomingTransactionsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('auto_classify_internal_transfers')) {
+      context.handle(
+        _autoClassifyInternalTransfersMeta,
+        autoClassifyInternalTransfers.isAcceptableOrUnknown(
+          data['auto_classify_internal_transfers']!,
+          _autoClassifyInternalTransfersMeta,
+        ),
+      );
+    }
+    if (data.containsKey('send_uncertain_to_attention')) {
+      context.handle(
+        _sendUncertainToAttentionMeta,
+        sendUncertainToAttention.isAcceptableOrUnknown(
+          data['send_uncertain_to_attention']!,
+          _sendUncertainToAttentionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('notify_on_auto_confirm')) {
+      context.handle(
+        _notifyOnAutoConfirmMeta,
+        notifyOnAutoConfirm.isAcceptableOrUnknown(
+          data['notify_on_auto_confirm']!,
+          _notifyOnAutoConfirmMeta,
+        ),
+      );
+    }
+    if (data.containsKey('notify_on_attention')) {
+      context.handle(
+        _notifyOnAttentionMeta,
+        notifyOnAttention.isAcceptableOrUnknown(
+          data['notify_on_attention']!,
+          _notifyOnAttentionMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -5075,6 +5586,62 @@ class $SettingsTable extends Settings with TableInfo<$SettingsTable, Setting> {
         DriftSqlType.string,
         data['${effectivePrefix}disabled_notification_categories'],
       )!,
+      smsSyncCheckpointMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sms_sync_checkpoint_ms'],
+      )!,
+      lastSmsSyncAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_sms_sync_at'],
+      ),
+      lastSmsImportedCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_sms_imported_count'],
+      )!,
+      lastSmsSkippedCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_sms_skipped_count'],
+      )!,
+      lastSmsReviewCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_sms_review_count'],
+      )!,
+      showAmountsInNotifications: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}show_amounts_in_notifications'],
+      )!,
+      smsLookbackDays: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sms_lookback_days'],
+      )!,
+      smsPermissionPromptDismissed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}sms_permission_prompt_dismissed'],
+      )!,
+      autoConfirmOutgoingExpenses: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}auto_confirm_outgoing_expenses'],
+      )!,
+      autoConfirmIncomingTransactions: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}auto_confirm_incoming_transactions'],
+      )!,
+      autoClassifyInternalTransfers: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}auto_classify_internal_transfers'],
+      )!,
+      sendUncertainToAttention: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}send_uncertain_to_attention'],
+      )!,
+      notifyOnAutoConfirm: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}notify_on_auto_confirm'],
+      )!,
+      notifyOnAttention: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}notify_on_attention'],
+      )!,
     );
   }
 
@@ -5099,6 +5666,24 @@ class Setting extends DataClass implements Insertable<Setting> {
   final int? quietHoursStart;
   final int? quietHoursEnd;
   final String disabledNotificationCategories;
+
+  /// Epoch ms of the latest SMS message successfully processed during inbox sync.
+  final int smsSyncCheckpointMs;
+  final DateTime? lastSmsSyncAt;
+  final int lastSmsImportedCount;
+  final int lastSmsSkippedCount;
+  final int lastSmsReviewCount;
+
+  /// Whether local notifications may include exact monetary amounts (off by default for lock-screen privacy).
+  final bool showAmountsInNotifications;
+  final int smsLookbackDays;
+  final bool smsPermissionPromptDismissed;
+  final bool autoConfirmOutgoingExpenses;
+  final bool autoConfirmIncomingTransactions;
+  final bool autoClassifyInternalTransfers;
+  final bool sendUncertainToAttention;
+  final bool notifyOnAutoConfirm;
+  final bool notifyOnAttention;
   const Setting({
     required this.id,
     required this.currency,
@@ -5112,6 +5697,20 @@ class Setting extends DataClass implements Insertable<Setting> {
     this.quietHoursStart,
     this.quietHoursEnd,
     required this.disabledNotificationCategories,
+    required this.smsSyncCheckpointMs,
+    this.lastSmsSyncAt,
+    required this.lastSmsImportedCount,
+    required this.lastSmsSkippedCount,
+    required this.lastSmsReviewCount,
+    required this.showAmountsInNotifications,
+    required this.smsLookbackDays,
+    required this.smsPermissionPromptDismissed,
+    required this.autoConfirmOutgoingExpenses,
+    required this.autoConfirmIncomingTransactions,
+    required this.autoClassifyInternalTransfers,
+    required this.sendUncertainToAttention,
+    required this.notifyOnAutoConfirm,
+    required this.notifyOnAttention,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5134,6 +5733,34 @@ class Setting extends DataClass implements Insertable<Setting> {
     map['disabled_notification_categories'] = Variable<String>(
       disabledNotificationCategories,
     );
+    map['sms_sync_checkpoint_ms'] = Variable<int>(smsSyncCheckpointMs);
+    if (!nullToAbsent || lastSmsSyncAt != null) {
+      map['last_sms_sync_at'] = Variable<DateTime>(lastSmsSyncAt);
+    }
+    map['last_sms_imported_count'] = Variable<int>(lastSmsImportedCount);
+    map['last_sms_skipped_count'] = Variable<int>(lastSmsSkippedCount);
+    map['last_sms_review_count'] = Variable<int>(lastSmsReviewCount);
+    map['show_amounts_in_notifications'] = Variable<bool>(
+      showAmountsInNotifications,
+    );
+    map['sms_lookback_days'] = Variable<int>(smsLookbackDays);
+    map['sms_permission_prompt_dismissed'] = Variable<bool>(
+      smsPermissionPromptDismissed,
+    );
+    map['auto_confirm_outgoing_expenses'] = Variable<bool>(
+      autoConfirmOutgoingExpenses,
+    );
+    map['auto_confirm_incoming_transactions'] = Variable<bool>(
+      autoConfirmIncomingTransactions,
+    );
+    map['auto_classify_internal_transfers'] = Variable<bool>(
+      autoClassifyInternalTransfers,
+    );
+    map['send_uncertain_to_attention'] = Variable<bool>(
+      sendUncertainToAttention,
+    );
+    map['notify_on_auto_confirm'] = Variable<bool>(notifyOnAutoConfirm);
+    map['notify_on_attention'] = Variable<bool>(notifyOnAttention);
     return map;
   }
 
@@ -5155,6 +5782,22 @@ class Setting extends DataClass implements Insertable<Setting> {
           ? const Value.absent()
           : Value(quietHoursEnd),
       disabledNotificationCategories: Value(disabledNotificationCategories),
+      smsSyncCheckpointMs: Value(smsSyncCheckpointMs),
+      lastSmsSyncAt: lastSmsSyncAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSmsSyncAt),
+      lastSmsImportedCount: Value(lastSmsImportedCount),
+      lastSmsSkippedCount: Value(lastSmsSkippedCount),
+      lastSmsReviewCount: Value(lastSmsReviewCount),
+      showAmountsInNotifications: Value(showAmountsInNotifications),
+      smsLookbackDays: Value(smsLookbackDays),
+      smsPermissionPromptDismissed: Value(smsPermissionPromptDismissed),
+      autoConfirmOutgoingExpenses: Value(autoConfirmOutgoingExpenses),
+      autoConfirmIncomingTransactions: Value(autoConfirmIncomingTransactions),
+      autoClassifyInternalTransfers: Value(autoClassifyInternalTransfers),
+      sendUncertainToAttention: Value(sendUncertainToAttention),
+      notifyOnAutoConfirm: Value(notifyOnAutoConfirm),
+      notifyOnAttention: Value(notifyOnAttention),
     );
   }
 
@@ -5182,6 +5825,40 @@ class Setting extends DataClass implements Insertable<Setting> {
       disabledNotificationCategories: serializer.fromJson<String>(
         json['disabledNotificationCategories'],
       ),
+      smsSyncCheckpointMs: serializer.fromJson<int>(
+        json['smsSyncCheckpointMs'],
+      ),
+      lastSmsSyncAt: serializer.fromJson<DateTime?>(json['lastSmsSyncAt']),
+      lastSmsImportedCount: serializer.fromJson<int>(
+        json['lastSmsImportedCount'],
+      ),
+      lastSmsSkippedCount: serializer.fromJson<int>(
+        json['lastSmsSkippedCount'],
+      ),
+      lastSmsReviewCount: serializer.fromJson<int>(json['lastSmsReviewCount']),
+      showAmountsInNotifications: serializer.fromJson<bool>(
+        json['showAmountsInNotifications'],
+      ),
+      smsLookbackDays: serializer.fromJson<int>(json['smsLookbackDays']),
+      smsPermissionPromptDismissed: serializer.fromJson<bool>(
+        json['smsPermissionPromptDismissed'],
+      ),
+      autoConfirmOutgoingExpenses: serializer.fromJson<bool>(
+        json['autoConfirmOutgoingExpenses'],
+      ),
+      autoConfirmIncomingTransactions: serializer.fromJson<bool>(
+        json['autoConfirmIncomingTransactions'],
+      ),
+      autoClassifyInternalTransfers: serializer.fromJson<bool>(
+        json['autoClassifyInternalTransfers'],
+      ),
+      sendUncertainToAttention: serializer.fromJson<bool>(
+        json['sendUncertainToAttention'],
+      ),
+      notifyOnAutoConfirm: serializer.fromJson<bool>(
+        json['notifyOnAutoConfirm'],
+      ),
+      notifyOnAttention: serializer.fromJson<bool>(json['notifyOnAttention']),
     );
   }
   @override
@@ -5202,6 +5879,32 @@ class Setting extends DataClass implements Insertable<Setting> {
       'disabledNotificationCategories': serializer.toJson<String>(
         disabledNotificationCategories,
       ),
+      'smsSyncCheckpointMs': serializer.toJson<int>(smsSyncCheckpointMs),
+      'lastSmsSyncAt': serializer.toJson<DateTime?>(lastSmsSyncAt),
+      'lastSmsImportedCount': serializer.toJson<int>(lastSmsImportedCount),
+      'lastSmsSkippedCount': serializer.toJson<int>(lastSmsSkippedCount),
+      'lastSmsReviewCount': serializer.toJson<int>(lastSmsReviewCount),
+      'showAmountsInNotifications': serializer.toJson<bool>(
+        showAmountsInNotifications,
+      ),
+      'smsLookbackDays': serializer.toJson<int>(smsLookbackDays),
+      'smsPermissionPromptDismissed': serializer.toJson<bool>(
+        smsPermissionPromptDismissed,
+      ),
+      'autoConfirmOutgoingExpenses': serializer.toJson<bool>(
+        autoConfirmOutgoingExpenses,
+      ),
+      'autoConfirmIncomingTransactions': serializer.toJson<bool>(
+        autoConfirmIncomingTransactions,
+      ),
+      'autoClassifyInternalTransfers': serializer.toJson<bool>(
+        autoClassifyInternalTransfers,
+      ),
+      'sendUncertainToAttention': serializer.toJson<bool>(
+        sendUncertainToAttention,
+      ),
+      'notifyOnAutoConfirm': serializer.toJson<bool>(notifyOnAutoConfirm),
+      'notifyOnAttention': serializer.toJson<bool>(notifyOnAttention),
     };
   }
 
@@ -5218,6 +5921,20 @@ class Setting extends DataClass implements Insertable<Setting> {
     Value<int?> quietHoursStart = const Value.absent(),
     Value<int?> quietHoursEnd = const Value.absent(),
     String? disabledNotificationCategories,
+    int? smsSyncCheckpointMs,
+    Value<DateTime?> lastSmsSyncAt = const Value.absent(),
+    int? lastSmsImportedCount,
+    int? lastSmsSkippedCount,
+    int? lastSmsReviewCount,
+    bool? showAmountsInNotifications,
+    int? smsLookbackDays,
+    bool? smsPermissionPromptDismissed,
+    bool? autoConfirmOutgoingExpenses,
+    bool? autoConfirmIncomingTransactions,
+    bool? autoClassifyInternalTransfers,
+    bool? sendUncertainToAttention,
+    bool? notifyOnAutoConfirm,
+    bool? notifyOnAttention,
   }) => Setting(
     id: id ?? this.id,
     currency: currency ?? this.currency,
@@ -5236,6 +5953,28 @@ class Setting extends DataClass implements Insertable<Setting> {
         : this.quietHoursEnd,
     disabledNotificationCategories:
         disabledNotificationCategories ?? this.disabledNotificationCategories,
+    smsSyncCheckpointMs: smsSyncCheckpointMs ?? this.smsSyncCheckpointMs,
+    lastSmsSyncAt: lastSmsSyncAt.present
+        ? lastSmsSyncAt.value
+        : this.lastSmsSyncAt,
+    lastSmsImportedCount: lastSmsImportedCount ?? this.lastSmsImportedCount,
+    lastSmsSkippedCount: lastSmsSkippedCount ?? this.lastSmsSkippedCount,
+    lastSmsReviewCount: lastSmsReviewCount ?? this.lastSmsReviewCount,
+    showAmountsInNotifications:
+        showAmountsInNotifications ?? this.showAmountsInNotifications,
+    smsLookbackDays: smsLookbackDays ?? this.smsLookbackDays,
+    smsPermissionPromptDismissed:
+        smsPermissionPromptDismissed ?? this.smsPermissionPromptDismissed,
+    autoConfirmOutgoingExpenses:
+        autoConfirmOutgoingExpenses ?? this.autoConfirmOutgoingExpenses,
+    autoConfirmIncomingTransactions:
+        autoConfirmIncomingTransactions ?? this.autoConfirmIncomingTransactions,
+    autoClassifyInternalTransfers:
+        autoClassifyInternalTransfers ?? this.autoClassifyInternalTransfers,
+    sendUncertainToAttention:
+        sendUncertainToAttention ?? this.sendUncertainToAttention,
+    notifyOnAutoConfirm: notifyOnAutoConfirm ?? this.notifyOnAutoConfirm,
+    notifyOnAttention: notifyOnAttention ?? this.notifyOnAttention,
   );
   Setting copyWithCompanion(SettingsCompanion data) {
     return Setting(
@@ -5270,6 +6009,49 @@ class Setting extends DataClass implements Insertable<Setting> {
           data.disabledNotificationCategories.present
           ? data.disabledNotificationCategories.value
           : this.disabledNotificationCategories,
+      smsSyncCheckpointMs: data.smsSyncCheckpointMs.present
+          ? data.smsSyncCheckpointMs.value
+          : this.smsSyncCheckpointMs,
+      lastSmsSyncAt: data.lastSmsSyncAt.present
+          ? data.lastSmsSyncAt.value
+          : this.lastSmsSyncAt,
+      lastSmsImportedCount: data.lastSmsImportedCount.present
+          ? data.lastSmsImportedCount.value
+          : this.lastSmsImportedCount,
+      lastSmsSkippedCount: data.lastSmsSkippedCount.present
+          ? data.lastSmsSkippedCount.value
+          : this.lastSmsSkippedCount,
+      lastSmsReviewCount: data.lastSmsReviewCount.present
+          ? data.lastSmsReviewCount.value
+          : this.lastSmsReviewCount,
+      showAmountsInNotifications: data.showAmountsInNotifications.present
+          ? data.showAmountsInNotifications.value
+          : this.showAmountsInNotifications,
+      smsLookbackDays: data.smsLookbackDays.present
+          ? data.smsLookbackDays.value
+          : this.smsLookbackDays,
+      smsPermissionPromptDismissed: data.smsPermissionPromptDismissed.present
+          ? data.smsPermissionPromptDismissed.value
+          : this.smsPermissionPromptDismissed,
+      autoConfirmOutgoingExpenses: data.autoConfirmOutgoingExpenses.present
+          ? data.autoConfirmOutgoingExpenses.value
+          : this.autoConfirmOutgoingExpenses,
+      autoConfirmIncomingTransactions:
+          data.autoConfirmIncomingTransactions.present
+          ? data.autoConfirmIncomingTransactions.value
+          : this.autoConfirmIncomingTransactions,
+      autoClassifyInternalTransfers: data.autoClassifyInternalTransfers.present
+          ? data.autoClassifyInternalTransfers.value
+          : this.autoClassifyInternalTransfers,
+      sendUncertainToAttention: data.sendUncertainToAttention.present
+          ? data.sendUncertainToAttention.value
+          : this.sendUncertainToAttention,
+      notifyOnAutoConfirm: data.notifyOnAutoConfirm.present
+          ? data.notifyOnAutoConfirm.value
+          : this.notifyOnAutoConfirm,
+      notifyOnAttention: data.notifyOnAttention.present
+          ? data.notifyOnAttention.value
+          : this.notifyOnAttention,
     );
   }
 
@@ -5288,14 +6070,34 @@ class Setting extends DataClass implements Insertable<Setting> {
           ..write('quietHoursStart: $quietHoursStart, ')
           ..write('quietHoursEnd: $quietHoursEnd, ')
           ..write(
-            'disabledNotificationCategories: $disabledNotificationCategories',
+            'disabledNotificationCategories: $disabledNotificationCategories, ',
           )
+          ..write('smsSyncCheckpointMs: $smsSyncCheckpointMs, ')
+          ..write('lastSmsSyncAt: $lastSmsSyncAt, ')
+          ..write('lastSmsImportedCount: $lastSmsImportedCount, ')
+          ..write('lastSmsSkippedCount: $lastSmsSkippedCount, ')
+          ..write('lastSmsReviewCount: $lastSmsReviewCount, ')
+          ..write('showAmountsInNotifications: $showAmountsInNotifications, ')
+          ..write('smsLookbackDays: $smsLookbackDays, ')
+          ..write(
+            'smsPermissionPromptDismissed: $smsPermissionPromptDismissed, ',
+          )
+          ..write('autoConfirmOutgoingExpenses: $autoConfirmOutgoingExpenses, ')
+          ..write(
+            'autoConfirmIncomingTransactions: $autoConfirmIncomingTransactions, ',
+          )
+          ..write(
+            'autoClassifyInternalTransfers: $autoClassifyInternalTransfers, ',
+          )
+          ..write('sendUncertainToAttention: $sendUncertainToAttention, ')
+          ..write('notifyOnAutoConfirm: $notifyOnAutoConfirm, ')
+          ..write('notifyOnAttention: $notifyOnAttention')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     currency,
     themeMode,
@@ -5308,7 +6110,21 @@ class Setting extends DataClass implements Insertable<Setting> {
     quietHoursStart,
     quietHoursEnd,
     disabledNotificationCategories,
-  );
+    smsSyncCheckpointMs,
+    lastSmsSyncAt,
+    lastSmsImportedCount,
+    lastSmsSkippedCount,
+    lastSmsReviewCount,
+    showAmountsInNotifications,
+    smsLookbackDays,
+    smsPermissionPromptDismissed,
+    autoConfirmOutgoingExpenses,
+    autoConfirmIncomingTransactions,
+    autoClassifyInternalTransfers,
+    sendUncertainToAttention,
+    notifyOnAutoConfirm,
+    notifyOnAttention,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -5325,7 +6141,25 @@ class Setting extends DataClass implements Insertable<Setting> {
           other.quietHoursStart == this.quietHoursStart &&
           other.quietHoursEnd == this.quietHoursEnd &&
           other.disabledNotificationCategories ==
-              this.disabledNotificationCategories);
+              this.disabledNotificationCategories &&
+          other.smsSyncCheckpointMs == this.smsSyncCheckpointMs &&
+          other.lastSmsSyncAt == this.lastSmsSyncAt &&
+          other.lastSmsImportedCount == this.lastSmsImportedCount &&
+          other.lastSmsSkippedCount == this.lastSmsSkippedCount &&
+          other.lastSmsReviewCount == this.lastSmsReviewCount &&
+          other.showAmountsInNotifications == this.showAmountsInNotifications &&
+          other.smsLookbackDays == this.smsLookbackDays &&
+          other.smsPermissionPromptDismissed ==
+              this.smsPermissionPromptDismissed &&
+          other.autoConfirmOutgoingExpenses ==
+              this.autoConfirmOutgoingExpenses &&
+          other.autoConfirmIncomingTransactions ==
+              this.autoConfirmIncomingTransactions &&
+          other.autoClassifyInternalTransfers ==
+              this.autoClassifyInternalTransfers &&
+          other.sendUncertainToAttention == this.sendUncertainToAttention &&
+          other.notifyOnAutoConfirm == this.notifyOnAutoConfirm &&
+          other.notifyOnAttention == this.notifyOnAttention);
 }
 
 class SettingsCompanion extends UpdateCompanion<Setting> {
@@ -5341,6 +6175,20 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
   final Value<int?> quietHoursStart;
   final Value<int?> quietHoursEnd;
   final Value<String> disabledNotificationCategories;
+  final Value<int> smsSyncCheckpointMs;
+  final Value<DateTime?> lastSmsSyncAt;
+  final Value<int> lastSmsImportedCount;
+  final Value<int> lastSmsSkippedCount;
+  final Value<int> lastSmsReviewCount;
+  final Value<bool> showAmountsInNotifications;
+  final Value<int> smsLookbackDays;
+  final Value<bool> smsPermissionPromptDismissed;
+  final Value<bool> autoConfirmOutgoingExpenses;
+  final Value<bool> autoConfirmIncomingTransactions;
+  final Value<bool> autoClassifyInternalTransfers;
+  final Value<bool> sendUncertainToAttention;
+  final Value<bool> notifyOnAutoConfirm;
+  final Value<bool> notifyOnAttention;
   const SettingsCompanion({
     this.id = const Value.absent(),
     this.currency = const Value.absent(),
@@ -5354,6 +6202,20 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
     this.quietHoursStart = const Value.absent(),
     this.quietHoursEnd = const Value.absent(),
     this.disabledNotificationCategories = const Value.absent(),
+    this.smsSyncCheckpointMs = const Value.absent(),
+    this.lastSmsSyncAt = const Value.absent(),
+    this.lastSmsImportedCount = const Value.absent(),
+    this.lastSmsSkippedCount = const Value.absent(),
+    this.lastSmsReviewCount = const Value.absent(),
+    this.showAmountsInNotifications = const Value.absent(),
+    this.smsLookbackDays = const Value.absent(),
+    this.smsPermissionPromptDismissed = const Value.absent(),
+    this.autoConfirmOutgoingExpenses = const Value.absent(),
+    this.autoConfirmIncomingTransactions = const Value.absent(),
+    this.autoClassifyInternalTransfers = const Value.absent(),
+    this.sendUncertainToAttention = const Value.absent(),
+    this.notifyOnAutoConfirm = const Value.absent(),
+    this.notifyOnAttention = const Value.absent(),
   });
   SettingsCompanion.insert({
     this.id = const Value.absent(),
@@ -5368,6 +6230,20 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
     this.quietHoursStart = const Value.absent(),
     this.quietHoursEnd = const Value.absent(),
     this.disabledNotificationCategories = const Value.absent(),
+    this.smsSyncCheckpointMs = const Value.absent(),
+    this.lastSmsSyncAt = const Value.absent(),
+    this.lastSmsImportedCount = const Value.absent(),
+    this.lastSmsSkippedCount = const Value.absent(),
+    this.lastSmsReviewCount = const Value.absent(),
+    this.showAmountsInNotifications = const Value.absent(),
+    this.smsLookbackDays = const Value.absent(),
+    this.smsPermissionPromptDismissed = const Value.absent(),
+    this.autoConfirmOutgoingExpenses = const Value.absent(),
+    this.autoConfirmIncomingTransactions = const Value.absent(),
+    this.autoClassifyInternalTransfers = const Value.absent(),
+    this.sendUncertainToAttention = const Value.absent(),
+    this.notifyOnAutoConfirm = const Value.absent(),
+    this.notifyOnAttention = const Value.absent(),
   });
   static Insertable<Setting> custom({
     Expression<int>? id,
@@ -5382,6 +6258,20 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
     Expression<int>? quietHoursStart,
     Expression<int>? quietHoursEnd,
     Expression<String>? disabledNotificationCategories,
+    Expression<int>? smsSyncCheckpointMs,
+    Expression<DateTime>? lastSmsSyncAt,
+    Expression<int>? lastSmsImportedCount,
+    Expression<int>? lastSmsSkippedCount,
+    Expression<int>? lastSmsReviewCount,
+    Expression<bool>? showAmountsInNotifications,
+    Expression<int>? smsLookbackDays,
+    Expression<bool>? smsPermissionPromptDismissed,
+    Expression<bool>? autoConfirmOutgoingExpenses,
+    Expression<bool>? autoConfirmIncomingTransactions,
+    Expression<bool>? autoClassifyInternalTransfers,
+    Expression<bool>? sendUncertainToAttention,
+    Expression<bool>? notifyOnAutoConfirm,
+    Expression<bool>? notifyOnAttention,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -5399,6 +6289,31 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
       if (quietHoursEnd != null) 'quiet_hours_end': quietHoursEnd,
       if (disabledNotificationCategories != null)
         'disabled_notification_categories': disabledNotificationCategories,
+      if (smsSyncCheckpointMs != null)
+        'sms_sync_checkpoint_ms': smsSyncCheckpointMs,
+      if (lastSmsSyncAt != null) 'last_sms_sync_at': lastSmsSyncAt,
+      if (lastSmsImportedCount != null)
+        'last_sms_imported_count': lastSmsImportedCount,
+      if (lastSmsSkippedCount != null)
+        'last_sms_skipped_count': lastSmsSkippedCount,
+      if (lastSmsReviewCount != null)
+        'last_sms_review_count': lastSmsReviewCount,
+      if (showAmountsInNotifications != null)
+        'show_amounts_in_notifications': showAmountsInNotifications,
+      if (smsLookbackDays != null) 'sms_lookback_days': smsLookbackDays,
+      if (smsPermissionPromptDismissed != null)
+        'sms_permission_prompt_dismissed': smsPermissionPromptDismissed,
+      if (autoConfirmOutgoingExpenses != null)
+        'auto_confirm_outgoing_expenses': autoConfirmOutgoingExpenses,
+      if (autoConfirmIncomingTransactions != null)
+        'auto_confirm_incoming_transactions': autoConfirmIncomingTransactions,
+      if (autoClassifyInternalTransfers != null)
+        'auto_classify_internal_transfers': autoClassifyInternalTransfers,
+      if (sendUncertainToAttention != null)
+        'send_uncertain_to_attention': sendUncertainToAttention,
+      if (notifyOnAutoConfirm != null)
+        'notify_on_auto_confirm': notifyOnAutoConfirm,
+      if (notifyOnAttention != null) 'notify_on_attention': notifyOnAttention,
     });
   }
 
@@ -5415,6 +6330,20 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
     Value<int?>? quietHoursStart,
     Value<int?>? quietHoursEnd,
     Value<String>? disabledNotificationCategories,
+    Value<int>? smsSyncCheckpointMs,
+    Value<DateTime?>? lastSmsSyncAt,
+    Value<int>? lastSmsImportedCount,
+    Value<int>? lastSmsSkippedCount,
+    Value<int>? lastSmsReviewCount,
+    Value<bool>? showAmountsInNotifications,
+    Value<int>? smsLookbackDays,
+    Value<bool>? smsPermissionPromptDismissed,
+    Value<bool>? autoConfirmOutgoingExpenses,
+    Value<bool>? autoConfirmIncomingTransactions,
+    Value<bool>? autoClassifyInternalTransfers,
+    Value<bool>? sendUncertainToAttention,
+    Value<bool>? notifyOnAutoConfirm,
+    Value<bool>? notifyOnAttention,
   }) {
     return SettingsCompanion(
       id: id ?? this.id,
@@ -5430,6 +6359,27 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
       quietHoursEnd: quietHoursEnd ?? this.quietHoursEnd,
       disabledNotificationCategories:
           disabledNotificationCategories ?? this.disabledNotificationCategories,
+      smsSyncCheckpointMs: smsSyncCheckpointMs ?? this.smsSyncCheckpointMs,
+      lastSmsSyncAt: lastSmsSyncAt ?? this.lastSmsSyncAt,
+      lastSmsImportedCount: lastSmsImportedCount ?? this.lastSmsImportedCount,
+      lastSmsSkippedCount: lastSmsSkippedCount ?? this.lastSmsSkippedCount,
+      lastSmsReviewCount: lastSmsReviewCount ?? this.lastSmsReviewCount,
+      showAmountsInNotifications:
+          showAmountsInNotifications ?? this.showAmountsInNotifications,
+      smsLookbackDays: smsLookbackDays ?? this.smsLookbackDays,
+      smsPermissionPromptDismissed:
+          smsPermissionPromptDismissed ?? this.smsPermissionPromptDismissed,
+      autoConfirmOutgoingExpenses:
+          autoConfirmOutgoingExpenses ?? this.autoConfirmOutgoingExpenses,
+      autoConfirmIncomingTransactions:
+          autoConfirmIncomingTransactions ??
+          this.autoConfirmIncomingTransactions,
+      autoClassifyInternalTransfers:
+          autoClassifyInternalTransfers ?? this.autoClassifyInternalTransfers,
+      sendUncertainToAttention:
+          sendUncertainToAttention ?? this.sendUncertainToAttention,
+      notifyOnAutoConfirm: notifyOnAutoConfirm ?? this.notifyOnAutoConfirm,
+      notifyOnAttention: notifyOnAttention ?? this.notifyOnAttention,
     );
   }
 
@@ -5474,6 +6424,62 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
         disabledNotificationCategories.value,
       );
     }
+    if (smsSyncCheckpointMs.present) {
+      map['sms_sync_checkpoint_ms'] = Variable<int>(smsSyncCheckpointMs.value);
+    }
+    if (lastSmsSyncAt.present) {
+      map['last_sms_sync_at'] = Variable<DateTime>(lastSmsSyncAt.value);
+    }
+    if (lastSmsImportedCount.present) {
+      map['last_sms_imported_count'] = Variable<int>(
+        lastSmsImportedCount.value,
+      );
+    }
+    if (lastSmsSkippedCount.present) {
+      map['last_sms_skipped_count'] = Variable<int>(lastSmsSkippedCount.value);
+    }
+    if (lastSmsReviewCount.present) {
+      map['last_sms_review_count'] = Variable<int>(lastSmsReviewCount.value);
+    }
+    if (showAmountsInNotifications.present) {
+      map['show_amounts_in_notifications'] = Variable<bool>(
+        showAmountsInNotifications.value,
+      );
+    }
+    if (smsLookbackDays.present) {
+      map['sms_lookback_days'] = Variable<int>(smsLookbackDays.value);
+    }
+    if (smsPermissionPromptDismissed.present) {
+      map['sms_permission_prompt_dismissed'] = Variable<bool>(
+        smsPermissionPromptDismissed.value,
+      );
+    }
+    if (autoConfirmOutgoingExpenses.present) {
+      map['auto_confirm_outgoing_expenses'] = Variable<bool>(
+        autoConfirmOutgoingExpenses.value,
+      );
+    }
+    if (autoConfirmIncomingTransactions.present) {
+      map['auto_confirm_incoming_transactions'] = Variable<bool>(
+        autoConfirmIncomingTransactions.value,
+      );
+    }
+    if (autoClassifyInternalTransfers.present) {
+      map['auto_classify_internal_transfers'] = Variable<bool>(
+        autoClassifyInternalTransfers.value,
+      );
+    }
+    if (sendUncertainToAttention.present) {
+      map['send_uncertain_to_attention'] = Variable<bool>(
+        sendUncertainToAttention.value,
+      );
+    }
+    if (notifyOnAutoConfirm.present) {
+      map['notify_on_auto_confirm'] = Variable<bool>(notifyOnAutoConfirm.value);
+    }
+    if (notifyOnAttention.present) {
+      map['notify_on_attention'] = Variable<bool>(notifyOnAttention.value);
+    }
     return map;
   }
 
@@ -5492,8 +6498,28 @@ class SettingsCompanion extends UpdateCompanion<Setting> {
           ..write('quietHoursStart: $quietHoursStart, ')
           ..write('quietHoursEnd: $quietHoursEnd, ')
           ..write(
-            'disabledNotificationCategories: $disabledNotificationCategories',
+            'disabledNotificationCategories: $disabledNotificationCategories, ',
           )
+          ..write('smsSyncCheckpointMs: $smsSyncCheckpointMs, ')
+          ..write('lastSmsSyncAt: $lastSmsSyncAt, ')
+          ..write('lastSmsImportedCount: $lastSmsImportedCount, ')
+          ..write('lastSmsSkippedCount: $lastSmsSkippedCount, ')
+          ..write('lastSmsReviewCount: $lastSmsReviewCount, ')
+          ..write('showAmountsInNotifications: $showAmountsInNotifications, ')
+          ..write('smsLookbackDays: $smsLookbackDays, ')
+          ..write(
+            'smsPermissionPromptDismissed: $smsPermissionPromptDismissed, ',
+          )
+          ..write('autoConfirmOutgoingExpenses: $autoConfirmOutgoingExpenses, ')
+          ..write(
+            'autoConfirmIncomingTransactions: $autoConfirmIncomingTransactions, ',
+          )
+          ..write(
+            'autoClassifyInternalTransfers: $autoClassifyInternalTransfers, ',
+          )
+          ..write('sendUncertainToAttention: $sendUncertainToAttention, ')
+          ..write('notifyOnAutoConfirm: $notifyOnAutoConfirm, ')
+          ..write('notifyOnAttention: $notifyOnAttention')
           ..write(')'))
         .toString();
   }
@@ -6550,6 +7576,21 @@ class $SmsPendingTransactionsTable extends SmsPendingTransactions
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _autoConfirmedMeta = const VerificationMeta(
+    'autoConfirmed',
+  );
+  @override
+  late final GeneratedColumn<bool> autoConfirmed = GeneratedColumn<bool>(
+    'auto_confirmed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("auto_confirmed" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _linkedTransactionIdMeta =
       const VerificationMeta('linkedTransactionId');
   @override
@@ -6662,6 +7703,7 @@ class $SmsPendingTransactionsTable extends SmsPendingTransactions
     classification,
     reviewReason,
     needsManualReview,
+    autoConfirmed,
     linkedTransactionId,
     retryCount,
     failureReason,
@@ -6932,6 +7974,15 @@ class $SmsPendingTransactionsTable extends SmsPendingTransactions
         ),
       );
     }
+    if (data.containsKey('auto_confirmed')) {
+      context.handle(
+        _autoConfirmedMeta,
+        autoConfirmed.isAcceptableOrUnknown(
+          data['auto_confirmed']!,
+          _autoConfirmedMeta,
+        ),
+      );
+    }
     if (data.containsKey('linked_transaction_id')) {
       context.handle(
         _linkedTransactionIdMeta,
@@ -7115,6 +8166,10 @@ class $SmsPendingTransactionsTable extends SmsPendingTransactions
         DriftSqlType.bool,
         data['${effectivePrefix}needs_manual_review'],
       )!,
+      autoConfirmed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}auto_confirmed'],
+      )!,
       linkedTransactionId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}linked_transaction_id'],
@@ -7184,6 +8239,7 @@ class SmsPendingTransaction extends DataClass
   final String classification;
   final String? reviewReason;
   final bool needsManualReview;
+  final bool autoConfirmed;
   final int? linkedTransactionId;
   final int retryCount;
   final String? failureReason;
@@ -7222,6 +8278,7 @@ class SmsPendingTransaction extends DataClass
     required this.classification,
     this.reviewReason,
     required this.needsManualReview,
+    required this.autoConfirmed,
     this.linkedTransactionId,
     required this.retryCount,
     this.failureReason,
@@ -7293,6 +8350,7 @@ class SmsPendingTransaction extends DataClass
       map['review_reason'] = Variable<String>(reviewReason);
     }
     map['needs_manual_review'] = Variable<bool>(needsManualReview);
+    map['auto_confirmed'] = Variable<bool>(autoConfirmed);
     if (!nullToAbsent || linkedTransactionId != null) {
       map['linked_transaction_id'] = Variable<int>(linkedTransactionId);
     }
@@ -7373,6 +8431,7 @@ class SmsPendingTransaction extends DataClass
           ? const Value.absent()
           : Value(reviewReason),
       needsManualReview: Value(needsManualReview),
+      autoConfirmed: Value(autoConfirmed),
       linkedTransactionId: linkedTransactionId == null && nullToAbsent
           ? const Value.absent()
           : Value(linkedTransactionId),
@@ -7437,6 +8496,7 @@ class SmsPendingTransaction extends DataClass
       classification: serializer.fromJson<String>(json['classification']),
       reviewReason: serializer.fromJson<String?>(json['reviewReason']),
       needsManualReview: serializer.fromJson<bool>(json['needsManualReview']),
+      autoConfirmed: serializer.fromJson<bool>(json['autoConfirmed']),
       linkedTransactionId: serializer.fromJson<int?>(
         json['linkedTransactionId'],
       ),
@@ -7484,6 +8544,7 @@ class SmsPendingTransaction extends DataClass
       'classification': serializer.toJson<String>(classification),
       'reviewReason': serializer.toJson<String?>(reviewReason),
       'needsManualReview': serializer.toJson<bool>(needsManualReview),
+      'autoConfirmed': serializer.toJson<bool>(autoConfirmed),
       'linkedTransactionId': serializer.toJson<int?>(linkedTransactionId),
       'retryCount': serializer.toJson<int>(retryCount),
       'failureReason': serializer.toJson<String?>(failureReason),
@@ -7525,6 +8586,7 @@ class SmsPendingTransaction extends DataClass
     String? classification,
     Value<String?> reviewReason = const Value.absent(),
     bool? needsManualReview,
+    bool? autoConfirmed,
     Value<int?> linkedTransactionId = const Value.absent(),
     int? retryCount,
     Value<String?> failureReason = const Value.absent(),
@@ -7579,6 +8641,7 @@ class SmsPendingTransaction extends DataClass
     classification: classification ?? this.classification,
     reviewReason: reviewReason.present ? reviewReason.value : this.reviewReason,
     needsManualReview: needsManualReview ?? this.needsManualReview,
+    autoConfirmed: autoConfirmed ?? this.autoConfirmed,
     linkedTransactionId: linkedTransactionId.present
         ? linkedTransactionId.value
         : this.linkedTransactionId,
@@ -7675,6 +8738,9 @@ class SmsPendingTransaction extends DataClass
       needsManualReview: data.needsManualReview.present
           ? data.needsManualReview.value
           : this.needsManualReview,
+      autoConfirmed: data.autoConfirmed.present
+          ? data.autoConfirmed.value
+          : this.autoConfirmed,
       linkedTransactionId: data.linkedTransactionId.present
           ? data.linkedTransactionId.value
           : this.linkedTransactionId,
@@ -7728,6 +8794,7 @@ class SmsPendingTransaction extends DataClass
           ..write('classification: $classification, ')
           ..write('reviewReason: $reviewReason, ')
           ..write('needsManualReview: $needsManualReview, ')
+          ..write('autoConfirmed: $autoConfirmed, ')
           ..write('linkedTransactionId: $linkedTransactionId, ')
           ..write('retryCount: $retryCount, ')
           ..write('failureReason: $failureReason, ')
@@ -7771,6 +8838,7 @@ class SmsPendingTransaction extends DataClass
     classification,
     reviewReason,
     needsManualReview,
+    autoConfirmed,
     linkedTransactionId,
     retryCount,
     failureReason,
@@ -7813,6 +8881,7 @@ class SmsPendingTransaction extends DataClass
           other.classification == this.classification &&
           other.reviewReason == this.reviewReason &&
           other.needsManualReview == this.needsManualReview &&
+          other.autoConfirmed == this.autoConfirmed &&
           other.linkedTransactionId == this.linkedTransactionId &&
           other.retryCount == this.retryCount &&
           other.failureReason == this.failureReason &&
@@ -7854,6 +8923,7 @@ class SmsPendingTransactionsCompanion
   final Value<String> classification;
   final Value<String?> reviewReason;
   final Value<bool> needsManualReview;
+  final Value<bool> autoConfirmed;
   final Value<int?> linkedTransactionId;
   final Value<int> retryCount;
   final Value<String?> failureReason;
@@ -7893,6 +8963,7 @@ class SmsPendingTransactionsCompanion
     this.classification = const Value.absent(),
     this.reviewReason = const Value.absent(),
     this.needsManualReview = const Value.absent(),
+    this.autoConfirmed = const Value.absent(),
     this.linkedTransactionId = const Value.absent(),
     this.retryCount = const Value.absent(),
     this.failureReason = const Value.absent(),
@@ -7933,6 +9004,7 @@ class SmsPendingTransactionsCompanion
     this.classification = const Value.absent(),
     this.reviewReason = const Value.absent(),
     this.needsManualReview = const Value.absent(),
+    this.autoConfirmed = const Value.absent(),
     this.linkedTransactionId = const Value.absent(),
     this.retryCount = const Value.absent(),
     this.failureReason = const Value.absent(),
@@ -7980,6 +9052,7 @@ class SmsPendingTransactionsCompanion
     Expression<String>? classification,
     Expression<String>? reviewReason,
     Expression<bool>? needsManualReview,
+    Expression<bool>? autoConfirmed,
     Expression<int>? linkedTransactionId,
     Expression<int>? retryCount,
     Expression<String>? failureReason,
@@ -8024,6 +9097,7 @@ class SmsPendingTransactionsCompanion
       if (classification != null) 'classification': classification,
       if (reviewReason != null) 'review_reason': reviewReason,
       if (needsManualReview != null) 'needs_manual_review': needsManualReview,
+      if (autoConfirmed != null) 'auto_confirmed': autoConfirmed,
       if (linkedTransactionId != null)
         'linked_transaction_id': linkedTransactionId,
       if (retryCount != null) 'retry_count': retryCount,
@@ -8068,6 +9142,7 @@ class SmsPendingTransactionsCompanion
     Value<String>? classification,
     Value<String?>? reviewReason,
     Value<bool>? needsManualReview,
+    Value<bool>? autoConfirmed,
     Value<int?>? linkedTransactionId,
     Value<int>? retryCount,
     Value<String?>? failureReason,
@@ -8108,6 +9183,7 @@ class SmsPendingTransactionsCompanion
       classification: classification ?? this.classification,
       reviewReason: reviewReason ?? this.reviewReason,
       needsManualReview: needsManualReview ?? this.needsManualReview,
+      autoConfirmed: autoConfirmed ?? this.autoConfirmed,
       linkedTransactionId: linkedTransactionId ?? this.linkedTransactionId,
       retryCount: retryCount ?? this.retryCount,
       failureReason: failureReason ?? this.failureReason,
@@ -8216,6 +9292,9 @@ class SmsPendingTransactionsCompanion
     if (needsManualReview.present) {
       map['needs_manual_review'] = Variable<bool>(needsManualReview.value);
     }
+    if (autoConfirmed.present) {
+      map['auto_confirmed'] = Variable<bool>(autoConfirmed.value);
+    }
     if (linkedTransactionId.present) {
       map['linked_transaction_id'] = Variable<int>(linkedTransactionId.value);
     }
@@ -8276,6 +9355,7 @@ class SmsPendingTransactionsCompanion
           ..write('classification: $classification, ')
           ..write('reviewReason: $reviewReason, ')
           ..write('needsManualReview: $needsManualReview, ')
+          ..write('autoConfirmed: $autoConfirmed, ')
           ..write('linkedTransactionId: $linkedTransactionId, ')
           ..write('retryCount: $retryCount, ')
           ..write('failureReason: $failureReason, ')
@@ -13085,6 +14165,9 @@ typedef $$FinancialAnalysisTableCreateCompanionBuilder =
       Value<String?> savingsRecommendation,
       required String financialRiskLevel,
       Value<String?> analysisSummary,
+      Value<DateTime?> lastAnalyzedTransactionAt,
+      Value<int> analysisVersion,
+      Value<DateTime?> nextScheduledAnalysisAt,
     });
 typedef $$FinancialAnalysisTableUpdateCompanionBuilder =
     FinancialAnalysisCompanion Function({
@@ -13102,6 +14185,9 @@ typedef $$FinancialAnalysisTableUpdateCompanionBuilder =
       Value<String?> savingsRecommendation,
       Value<String> financialRiskLevel,
       Value<String?> analysisSummary,
+      Value<DateTime?> lastAnalyzedTransactionAt,
+      Value<int> analysisVersion,
+      Value<DateTime?> nextScheduledAnalysisAt,
     });
 
 class $$FinancialAnalysisTableFilterComposer
@@ -13180,6 +14266,21 @@ class $$FinancialAnalysisTableFilterComposer
 
   ColumnFilters<String> get analysisSummary => $composableBuilder(
     column: $table.analysisSummary,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastAnalyzedTransactionAt => $composableBuilder(
+    column: $table.lastAnalyzedTransactionAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get analysisVersion => $composableBuilder(
+    column: $table.analysisVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get nextScheduledAnalysisAt => $composableBuilder(
+    column: $table.nextScheduledAnalysisAt,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -13262,6 +14363,21 @@ class $$FinancialAnalysisTableOrderingComposer
     column: $table.analysisSummary,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<DateTime> get lastAnalyzedTransactionAt => $composableBuilder(
+    column: $table.lastAnalyzedTransactionAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get analysisVersion => $composableBuilder(
+    column: $table.analysisVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get nextScheduledAnalysisAt => $composableBuilder(
+    column: $table.nextScheduledAnalysisAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$FinancialAnalysisTableAnnotationComposer
@@ -13338,6 +14454,21 @@ class $$FinancialAnalysisTableAnnotationComposer
     column: $table.analysisSummary,
     builder: (column) => column,
   );
+
+  GeneratedColumn<DateTime> get lastAnalyzedTransactionAt => $composableBuilder(
+    column: $table.lastAnalyzedTransactionAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get analysisVersion => $composableBuilder(
+    column: $table.analysisVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get nextScheduledAnalysisAt => $composableBuilder(
+    column: $table.nextScheduledAnalysisAt,
+    builder: (column) => column,
+  );
 }
 
 class $$FinancialAnalysisTableTableManager
@@ -13394,6 +14525,10 @@ class $$FinancialAnalysisTableTableManager
                 Value<String?> savingsRecommendation = const Value.absent(),
                 Value<String> financialRiskLevel = const Value.absent(),
                 Value<String?> analysisSummary = const Value.absent(),
+                Value<DateTime?> lastAnalyzedTransactionAt =
+                    const Value.absent(),
+                Value<int> analysisVersion = const Value.absent(),
+                Value<DateTime?> nextScheduledAnalysisAt = const Value.absent(),
               }) => FinancialAnalysisCompanion(
                 id: id,
                 analysisDate: analysisDate,
@@ -13409,6 +14544,9 @@ class $$FinancialAnalysisTableTableManager
                 savingsRecommendation: savingsRecommendation,
                 financialRiskLevel: financialRiskLevel,
                 analysisSummary: analysisSummary,
+                lastAnalyzedTransactionAt: lastAnalyzedTransactionAt,
+                analysisVersion: analysisVersion,
+                nextScheduledAnalysisAt: nextScheduledAnalysisAt,
               ),
           createCompanionCallback:
               ({
@@ -13426,6 +14564,10 @@ class $$FinancialAnalysisTableTableManager
                 Value<String?> savingsRecommendation = const Value.absent(),
                 required String financialRiskLevel,
                 Value<String?> analysisSummary = const Value.absent(),
+                Value<DateTime?> lastAnalyzedTransactionAt =
+                    const Value.absent(),
+                Value<int> analysisVersion = const Value.absent(),
+                Value<DateTime?> nextScheduledAnalysisAt = const Value.absent(),
               }) => FinancialAnalysisCompanion.insert(
                 id: id,
                 analysisDate: analysisDate,
@@ -13441,6 +14583,9 @@ class $$FinancialAnalysisTableTableManager
                 savingsRecommendation: savingsRecommendation,
                 financialRiskLevel: financialRiskLevel,
                 analysisSummary: analysisSummary,
+                lastAnalyzedTransactionAt: lastAnalyzedTransactionAt,
+                analysisVersion: analysisVersion,
+                nextScheduledAnalysisAt: nextScheduledAnalysisAt,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -13728,6 +14873,20 @@ typedef $$SettingsTableCreateCompanionBuilder =
       Value<int?> quietHoursStart,
       Value<int?> quietHoursEnd,
       Value<String> disabledNotificationCategories,
+      Value<int> smsSyncCheckpointMs,
+      Value<DateTime?> lastSmsSyncAt,
+      Value<int> lastSmsImportedCount,
+      Value<int> lastSmsSkippedCount,
+      Value<int> lastSmsReviewCount,
+      Value<bool> showAmountsInNotifications,
+      Value<int> smsLookbackDays,
+      Value<bool> smsPermissionPromptDismissed,
+      Value<bool> autoConfirmOutgoingExpenses,
+      Value<bool> autoConfirmIncomingTransactions,
+      Value<bool> autoClassifyInternalTransfers,
+      Value<bool> sendUncertainToAttention,
+      Value<bool> notifyOnAutoConfirm,
+      Value<bool> notifyOnAttention,
     });
 typedef $$SettingsTableUpdateCompanionBuilder =
     SettingsCompanion Function({
@@ -13743,6 +14902,20 @@ typedef $$SettingsTableUpdateCompanionBuilder =
       Value<int?> quietHoursStart,
       Value<int?> quietHoursEnd,
       Value<String> disabledNotificationCategories,
+      Value<int> smsSyncCheckpointMs,
+      Value<DateTime?> lastSmsSyncAt,
+      Value<int> lastSmsImportedCount,
+      Value<int> lastSmsSkippedCount,
+      Value<int> lastSmsReviewCount,
+      Value<bool> showAmountsInNotifications,
+      Value<int> smsLookbackDays,
+      Value<bool> smsPermissionPromptDismissed,
+      Value<bool> autoConfirmOutgoingExpenses,
+      Value<bool> autoConfirmIncomingTransactions,
+      Value<bool> autoClassifyInternalTransfers,
+      Value<bool> sendUncertainToAttention,
+      Value<bool> notifyOnAutoConfirm,
+      Value<bool> notifyOnAttention,
     });
 
 class $$SettingsTableFilterComposer
@@ -13814,6 +14987,76 @@ class $$SettingsTableFilterComposer
         column: $table.disabledNotificationCategories,
         builder: (column) => ColumnFilters(column),
       );
+
+  ColumnFilters<int> get smsSyncCheckpointMs => $composableBuilder(
+    column: $table.smsSyncCheckpointMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastSmsSyncAt => $composableBuilder(
+    column: $table.lastSmsSyncAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastSmsImportedCount => $composableBuilder(
+    column: $table.lastSmsImportedCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastSmsSkippedCount => $composableBuilder(
+    column: $table.lastSmsSkippedCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastSmsReviewCount => $composableBuilder(
+    column: $table.lastSmsReviewCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get showAmountsInNotifications => $composableBuilder(
+    column: $table.showAmountsInNotifications,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get smsLookbackDays => $composableBuilder(
+    column: $table.smsLookbackDays,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get smsPermissionPromptDismissed => $composableBuilder(
+    column: $table.smsPermissionPromptDismissed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get autoConfirmOutgoingExpenses => $composableBuilder(
+    column: $table.autoConfirmOutgoingExpenses,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get autoConfirmIncomingTransactions => $composableBuilder(
+    column: $table.autoConfirmIncomingTransactions,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get autoClassifyInternalTransfers => $composableBuilder(
+    column: $table.autoClassifyInternalTransfers,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get sendUncertainToAttention => $composableBuilder(
+    column: $table.sendUncertainToAttention,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get notifyOnAutoConfirm => $composableBuilder(
+    column: $table.notifyOnAutoConfirm,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get notifyOnAttention => $composableBuilder(
+    column: $table.notifyOnAttention,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$SettingsTableOrderingComposer
@@ -13885,6 +15128,77 @@ class $$SettingsTableOrderingComposer
         column: $table.disabledNotificationCategories,
         builder: (column) => ColumnOrderings(column),
       );
+
+  ColumnOrderings<int> get smsSyncCheckpointMs => $composableBuilder(
+    column: $table.smsSyncCheckpointMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastSmsSyncAt => $composableBuilder(
+    column: $table.lastSmsSyncAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastSmsImportedCount => $composableBuilder(
+    column: $table.lastSmsImportedCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastSmsSkippedCount => $composableBuilder(
+    column: $table.lastSmsSkippedCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastSmsReviewCount => $composableBuilder(
+    column: $table.lastSmsReviewCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get showAmountsInNotifications => $composableBuilder(
+    column: $table.showAmountsInNotifications,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get smsLookbackDays => $composableBuilder(
+    column: $table.smsLookbackDays,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get smsPermissionPromptDismissed => $composableBuilder(
+    column: $table.smsPermissionPromptDismissed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get autoConfirmOutgoingExpenses => $composableBuilder(
+    column: $table.autoConfirmOutgoingExpenses,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get autoConfirmIncomingTransactions =>
+      $composableBuilder(
+        column: $table.autoConfirmIncomingTransactions,
+        builder: (column) => ColumnOrderings(column),
+      );
+
+  ColumnOrderings<bool> get autoClassifyInternalTransfers => $composableBuilder(
+    column: $table.autoClassifyInternalTransfers,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get sendUncertainToAttention => $composableBuilder(
+    column: $table.sendUncertainToAttention,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get notifyOnAutoConfirm => $composableBuilder(
+    column: $table.notifyOnAutoConfirm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get notifyOnAttention => $composableBuilder(
+    column: $table.notifyOnAttention,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SettingsTableAnnotationComposer
@@ -13950,6 +15264,77 @@ class $$SettingsTableAnnotationComposer
         column: $table.disabledNotificationCategories,
         builder: (column) => column,
       );
+
+  GeneratedColumn<int> get smsSyncCheckpointMs => $composableBuilder(
+    column: $table.smsSyncCheckpointMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get lastSmsSyncAt => $composableBuilder(
+    column: $table.lastSmsSyncAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastSmsImportedCount => $composableBuilder(
+    column: $table.lastSmsImportedCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastSmsSkippedCount => $composableBuilder(
+    column: $table.lastSmsSkippedCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastSmsReviewCount => $composableBuilder(
+    column: $table.lastSmsReviewCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get showAmountsInNotifications => $composableBuilder(
+    column: $table.showAmountsInNotifications,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get smsLookbackDays => $composableBuilder(
+    column: $table.smsLookbackDays,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get smsPermissionPromptDismissed => $composableBuilder(
+    column: $table.smsPermissionPromptDismissed,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get autoConfirmOutgoingExpenses => $composableBuilder(
+    column: $table.autoConfirmOutgoingExpenses,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get autoConfirmIncomingTransactions =>
+      $composableBuilder(
+        column: $table.autoConfirmIncomingTransactions,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<bool> get autoClassifyInternalTransfers => $composableBuilder(
+    column: $table.autoClassifyInternalTransfers,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get sendUncertainToAttention => $composableBuilder(
+    column: $table.sendUncertainToAttention,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get notifyOnAutoConfirm => $composableBuilder(
+    column: $table.notifyOnAutoConfirm,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get notifyOnAttention => $composableBuilder(
+    column: $table.notifyOnAttention,
+    builder: (column) => column,
+  );
 }
 
 class $$SettingsTableTableManager
@@ -13996,6 +15381,22 @@ class $$SettingsTableTableManager
                 Value<int?> quietHoursEnd = const Value.absent(),
                 Value<String> disabledNotificationCategories =
                     const Value.absent(),
+                Value<int> smsSyncCheckpointMs = const Value.absent(),
+                Value<DateTime?> lastSmsSyncAt = const Value.absent(),
+                Value<int> lastSmsImportedCount = const Value.absent(),
+                Value<int> lastSmsSkippedCount = const Value.absent(),
+                Value<int> lastSmsReviewCount = const Value.absent(),
+                Value<bool> showAmountsInNotifications = const Value.absent(),
+                Value<int> smsLookbackDays = const Value.absent(),
+                Value<bool> smsPermissionPromptDismissed = const Value.absent(),
+                Value<bool> autoConfirmOutgoingExpenses = const Value.absent(),
+                Value<bool> autoConfirmIncomingTransactions =
+                    const Value.absent(),
+                Value<bool> autoClassifyInternalTransfers =
+                    const Value.absent(),
+                Value<bool> sendUncertainToAttention = const Value.absent(),
+                Value<bool> notifyOnAutoConfirm = const Value.absent(),
+                Value<bool> notifyOnAttention = const Value.absent(),
               }) => SettingsCompanion(
                 id: id,
                 currency: currency,
@@ -14009,6 +15410,21 @@ class $$SettingsTableTableManager
                 quietHoursStart: quietHoursStart,
                 quietHoursEnd: quietHoursEnd,
                 disabledNotificationCategories: disabledNotificationCategories,
+                smsSyncCheckpointMs: smsSyncCheckpointMs,
+                lastSmsSyncAt: lastSmsSyncAt,
+                lastSmsImportedCount: lastSmsImportedCount,
+                lastSmsSkippedCount: lastSmsSkippedCount,
+                lastSmsReviewCount: lastSmsReviewCount,
+                showAmountsInNotifications: showAmountsInNotifications,
+                smsLookbackDays: smsLookbackDays,
+                smsPermissionPromptDismissed: smsPermissionPromptDismissed,
+                autoConfirmOutgoingExpenses: autoConfirmOutgoingExpenses,
+                autoConfirmIncomingTransactions:
+                    autoConfirmIncomingTransactions,
+                autoClassifyInternalTransfers: autoClassifyInternalTransfers,
+                sendUncertainToAttention: sendUncertainToAttention,
+                notifyOnAutoConfirm: notifyOnAutoConfirm,
+                notifyOnAttention: notifyOnAttention,
               ),
           createCompanionCallback:
               ({
@@ -14025,6 +15441,22 @@ class $$SettingsTableTableManager
                 Value<int?> quietHoursEnd = const Value.absent(),
                 Value<String> disabledNotificationCategories =
                     const Value.absent(),
+                Value<int> smsSyncCheckpointMs = const Value.absent(),
+                Value<DateTime?> lastSmsSyncAt = const Value.absent(),
+                Value<int> lastSmsImportedCount = const Value.absent(),
+                Value<int> lastSmsSkippedCount = const Value.absent(),
+                Value<int> lastSmsReviewCount = const Value.absent(),
+                Value<bool> showAmountsInNotifications = const Value.absent(),
+                Value<int> smsLookbackDays = const Value.absent(),
+                Value<bool> smsPermissionPromptDismissed = const Value.absent(),
+                Value<bool> autoConfirmOutgoingExpenses = const Value.absent(),
+                Value<bool> autoConfirmIncomingTransactions =
+                    const Value.absent(),
+                Value<bool> autoClassifyInternalTransfers =
+                    const Value.absent(),
+                Value<bool> sendUncertainToAttention = const Value.absent(),
+                Value<bool> notifyOnAutoConfirm = const Value.absent(),
+                Value<bool> notifyOnAttention = const Value.absent(),
               }) => SettingsCompanion.insert(
                 id: id,
                 currency: currency,
@@ -14038,6 +15470,21 @@ class $$SettingsTableTableManager
                 quietHoursStart: quietHoursStart,
                 quietHoursEnd: quietHoursEnd,
                 disabledNotificationCategories: disabledNotificationCategories,
+                smsSyncCheckpointMs: smsSyncCheckpointMs,
+                lastSmsSyncAt: lastSmsSyncAt,
+                lastSmsImportedCount: lastSmsImportedCount,
+                lastSmsSkippedCount: lastSmsSkippedCount,
+                lastSmsReviewCount: lastSmsReviewCount,
+                showAmountsInNotifications: showAmountsInNotifications,
+                smsLookbackDays: smsLookbackDays,
+                smsPermissionPromptDismissed: smsPermissionPromptDismissed,
+                autoConfirmOutgoingExpenses: autoConfirmOutgoingExpenses,
+                autoConfirmIncomingTransactions:
+                    autoConfirmIncomingTransactions,
+                autoClassifyInternalTransfers: autoClassifyInternalTransfers,
+                sendUncertainToAttention: sendUncertainToAttention,
+                notifyOnAutoConfirm: notifyOnAutoConfirm,
+                notifyOnAttention: notifyOnAttention,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -14457,6 +15904,7 @@ typedef $$SmsPendingTransactionsTableCreateCompanionBuilder =
       Value<String> classification,
       Value<String?> reviewReason,
       Value<bool> needsManualReview,
+      Value<bool> autoConfirmed,
       Value<int?> linkedTransactionId,
       Value<int> retryCount,
       Value<String?> failureReason,
@@ -14498,6 +15946,7 @@ typedef $$SmsPendingTransactionsTableUpdateCompanionBuilder =
       Value<String> classification,
       Value<String?> reviewReason,
       Value<bool> needsManualReview,
+      Value<bool> autoConfirmed,
       Value<int?> linkedTransactionId,
       Value<int> retryCount,
       Value<String?> failureReason,
@@ -14664,6 +16113,11 @@ class $$SmsPendingTransactionsTableFilterComposer
 
   ColumnFilters<bool> get needsManualReview => $composableBuilder(
     column: $table.needsManualReview,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get autoConfirmed => $composableBuilder(
+    column: $table.autoConfirmed,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -14862,6 +16316,11 @@ class $$SmsPendingTransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get autoConfirmed => $composableBuilder(
+    column: $table.autoConfirmed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get linkedTransactionId => $composableBuilder(
     column: $table.linkedTransactionId,
     builder: (column) => ColumnOrderings(column),
@@ -15043,6 +16502,11 @@ class $$SmsPendingTransactionsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get autoConfirmed => $composableBuilder(
+    column: $table.autoConfirmed,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get linkedTransactionId => $composableBuilder(
     column: $table.linkedTransactionId,
     builder: (column) => column,
@@ -15151,6 +16615,7 @@ class $$SmsPendingTransactionsTableTableManager
                 Value<String> classification = const Value.absent(),
                 Value<String?> reviewReason = const Value.absent(),
                 Value<bool> needsManualReview = const Value.absent(),
+                Value<bool> autoConfirmed = const Value.absent(),
                 Value<int?> linkedTransactionId = const Value.absent(),
                 Value<int> retryCount = const Value.absent(),
                 Value<String?> failureReason = const Value.absent(),
@@ -15190,6 +16655,7 @@ class $$SmsPendingTransactionsTableTableManager
                 classification: classification,
                 reviewReason: reviewReason,
                 needsManualReview: needsManualReview,
+                autoConfirmed: autoConfirmed,
                 linkedTransactionId: linkedTransactionId,
                 retryCount: retryCount,
                 failureReason: failureReason,
@@ -15231,6 +16697,7 @@ class $$SmsPendingTransactionsTableTableManager
                 Value<String> classification = const Value.absent(),
                 Value<String?> reviewReason = const Value.absent(),
                 Value<bool> needsManualReview = const Value.absent(),
+                Value<bool> autoConfirmed = const Value.absent(),
                 Value<int?> linkedTransactionId = const Value.absent(),
                 Value<int> retryCount = const Value.absent(),
                 Value<String?> failureReason = const Value.absent(),
@@ -15270,6 +16737,7 @@ class $$SmsPendingTransactionsTableTableManager
                 classification: classification,
                 reviewReason: reviewReason,
                 needsManualReview: needsManualReview,
+                autoConfirmed: autoConfirmed,
                 linkedTransactionId: linkedTransactionId,
                 retryCount: retryCount,
                 failureReason: failureReason,

@@ -1,9 +1,12 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/router/app_router.dart';
 import '../../../app/theme/app_theme.dart';
+import '../../../core/database/salarywise_database.dart';
+import '../../../core/providers/core_providers.dart';
 import '../../../core/services/sms_native_service.dart';
 import '../sms_integration_service.dart';
 import '../sms_parser.dart';
@@ -234,10 +237,12 @@ class _SmsIntegrationScreenState extends ConsumerState<SmsIntegrationScreen>
                             return;
                           }
                         }
-                        final summary = await ref.read(smsIntegrationServiceProvider).importExistingInbox(limit: 300);
+                        final summary = await ref.read(smsIntegrationServiceProvider).syncInbox();
                         if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text('Scanned ${summary['scanned'] ?? 0}, detected ${summary['detected'] ?? 0}, duplicates ${summary['duplicates'] ?? 0}.'),
+                          content: Text(
+                            'Imported ${summary['imported'] ?? 0}, skipped ${summary['skipped'] ?? 0}, requiring review ${summary['review'] ?? 0}.',
+                          ),
                         ));
                         await _load();
                       },
@@ -272,6 +277,12 @@ class _SmsIntegrationScreenState extends ConsumerState<SmsIntegrationScreen>
                     ),
                   ],
                 ),
+                const SizedBox(height: 16),
+                _SectionTitle('Automation & Attention rules'),
+                _AutomationSettingsCard(),
+                const SizedBox(height: 16),
+                _SectionTitle('Device compatibility'),
+                _CompatibilityCard(state: state),
                 const SizedBox(height: 16),
                 _SectionTitle('Supported providers'),
                 _Card(
@@ -481,6 +492,119 @@ class _Card extends StatelessWidget {
         border: Border.all(color: AppColors.stitchBorder),
       ),
       child: Column(children: children),
+    );
+  }
+}
+
+class _AutomationSettingsCard extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settingsAsync = ref.watch(settingsStreamProvider);
+    final s = settingsAsync.valueOrNull?.firstOrNull;
+    final db = ref.read(databaseProvider);
+
+    return _Card(
+      children: [
+        SwitchListTile(
+          title: const Text('Auto-confirm clear outgoing expenses'),
+          subtitle: const Text(
+              'Automatically record and confirm clear payments/transfers'),
+          value: s?.autoConfirmOutgoingExpenses ?? true,
+          onChanged: (v) => db.upsertSettings(
+              SettingsCompanion(autoConfirmOutgoingExpenses: Value(v))),
+        ),
+        SwitchListTile(
+          title: const Text('Auto-confirm clear incoming transactions'),
+          subtitle: const Text(
+              'Automatically classify salary vs other income when reliable'),
+          value: s?.autoConfirmIncomingTransactions ?? true,
+          onChanged: (v) => db.upsertSettings(
+              SettingsCompanion(autoConfirmIncomingTransactions: Value(v))),
+        ),
+        SwitchListTile(
+          title: const Text('Auto-classify known internal transfers'),
+          subtitle: const Text(
+              'Exclude confirmed own-account transfers from income and expenses'),
+          value: s?.autoClassifyInternalTransfers ?? true,
+          onChanged: (v) => db.upsertSettings(
+              SettingsCompanion(autoClassifyInternalTransfers: Value(v))),
+        ),
+        SwitchListTile(
+          title: const Text('Send uncertain transactions to Attention'),
+          subtitle: const Text(
+              'Hold ambiguous, pending, failed, or unlinked refunds for review'),
+          value: s?.sendUncertainToAttention ?? true,
+          onChanged: (v) => db.upsertSettings(
+              SettingsCompanion(sendUncertainToAttention: Value(v))),
+        ),
+        SwitchListTile(
+          title: const Text('Notify on Attention items'),
+          subtitle: const Text(
+              'Alert when a transaction requires manual review'),
+          value: s?.notifyOnAttention ?? true,
+          onChanged: (v) =>
+              db.upsertSettings(SettingsCompanion(notifyOnAttention: Value(v))),
+        ),
+        SwitchListTile(
+          title: const Text('Notify after auto-confirmed expense'),
+          subtitle: const Text(
+              'Optional: show a notification for ordinary automatic expenses'),
+          value: s?.notifyOnAutoConfirm ?? false,
+          onChanged: (v) => db.upsertSettings(
+              SettingsCompanion(notifyOnAutoConfirm: Value(v))),
+        ),
+      ],
+    );
+  }
+}
+
+class _CompatibilityCard extends StatelessWidget {
+  final SmsIntegrationState state;
+  const _CompatibilityCard({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final String label;
+    final String detail;
+    final IconData icon;
+    final Color color;
+
+    if (state.receiveStatus == 'unsupported' ||
+        state.receiveStatus == 'unavailable') {
+      label = 'Manual import recommended';
+      detail =
+          'Direct Android SMS broadcast is unavailable on this platform. Use Manual SMS import.';
+      icon = Icons.info_outline;
+      color = AppColors.lightWarning;
+    } else if (state.receiveStatus == 'permanentlyDenied' ||
+        state.receiveStatus == 'denied') {
+      label = 'Permission denied';
+      detail =
+          'SMS permission is denied. Grant RECEIVE_SMS in Settings or use Manual SMS import.';
+      icon = Icons.block_outlined;
+      color = AppColors.lightCritical;
+    } else if (!state.smsPermissionGranted) {
+      label = 'Supported, permission required';
+      detail =
+          'Grant RECEIVE_SMS (and optionally READ_SMS) to enable automatic SMS detection.';
+      icon = Icons.pending_outlined;
+      color = AppColors.lightWarning;
+    } else {
+      label = 'Supported and permission granted';
+      detail =
+          'Live SMS reception is active. Note: aggressive OEM battery savers may delay background delivery.';
+      icon = Icons.verified_outlined;
+      color = AppColors.lightSuccess;
+    }
+
+    return _Card(
+      children: [
+        ListTile(
+          leading: Icon(icon, color: color),
+          title: Text(label),
+          subtitle: Text(detail),
+        ),
+      ],
     );
   }
 }

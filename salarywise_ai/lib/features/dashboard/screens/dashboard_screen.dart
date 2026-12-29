@@ -10,9 +10,13 @@ import '../../../app/widgets/common_widgets.dart';
 import '../../../core/ai/models.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/providers/financial_providers.dart';
+import '../../../core/services/sms_native_service.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../shared/widgets/amount_text.dart';
 import '../../income/providers/income_providers.dart';
+import '../../savings/domain/savings_recommendation_engine.dart';
+import '../../savings/providers/savings_providers.dart';
+import '../../sms_integration/sms_integration_service.dart';
 import '../../transactions/providers/transaction_providers.dart';
 
 /// Main dashboard matching the Stitch design system:
@@ -174,10 +178,15 @@ class DashboardScreen extends ConsumerWidget {
               analysisAsync.maybeWhen(
                 data: (analysis) => _MetricGrid(
                   snapshot: analysis.snapshot,
+                  savingRatePercent: analysis.savingsRatePercent,
                   currency: currency,
                 ),
                 orElse: () => const SizedBox.shrink(),
               ),
+              const SizedBox(height: 14),
+
+              // SMS Synchronization & Permission Status Card
+              const _SmsSyncCard(),
               const SizedBox(height: 14),
 
               // AI Financial Summary Card
@@ -210,6 +219,9 @@ class DashboardScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 14),
+
+              // Personalized Saving Recommendations
+              const _SavingRecommendationsSection(),
 
               // Recent Activity
               SectionHeader(
@@ -457,9 +469,14 @@ class _StitchHeroBalanceCard extends StatelessWidget {
 
 class _MetricGrid extends StatelessWidget {
   final FinancialSnapshot snapshot;
+  final double savingRatePercent;
   final String currency;
 
-  const _MetricGrid({required this.snapshot, required this.currency});
+  const _MetricGrid({
+    required this.snapshot,
+    required this.savingRatePercent,
+    required this.currency,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -501,7 +518,7 @@ class _MetricGrid extends StatelessWidget {
               child: FinanceCard(
                 padding: const EdgeInsets.all(14),
                 child: MetricTile(
-                  label: 'Allocated savings',
+                  label: 'Savings (${savingRatePercent.toStringAsFixed(0)}%)',
                   value: Formatters.money(snapshot.totalSavingsMinor, currency),
                   icon: Icons.savings_outlined,
                   iconColor: AppColors.stitchBlue,
@@ -764,5 +781,331 @@ class _SpendingAndForecastCardState extends State<_SpendingAndForecastCard> {
         ],
       ),
     );
+  }
+}
+
+class _SmsSyncCard extends ConsumerWidget {
+  const _SmsSyncCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final smsState = ref.watch(smsIntegrationNotifierProvider);
+    final progress = smsState.syncProgress;
+
+    if (progress.isRunning) {
+      return FinanceCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    progress.message ?? 'Synchronizing SMS transactions...',
+                    style: theme.textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(value: progress.fraction),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Prompt for SMS permission if not yet granted and not dismissed.
+    if (!smsState.readSmsGranted &&
+        !smsState.smsPermissionGranted &&
+        !smsState.permissionPromptDismissed) {
+      final permanentlyDenied = smsState.readStatus == 'permanentlyDenied' ||
+          smsState.receiveStatus == 'permanentlyDenied';
+      return FinanceCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.sms_outlined,
+                    size: 18, color: AppColors.stitchBlue),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Automatic SMS Transaction Sync',
+                    style: theme.textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Dismiss',
+                  icon: const Icon(Icons.close, size: 18),
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => ref
+                      .read(smsIntegrationNotifierProvider.notifier)
+                      .dismissPermissionPrompt(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'SalaryWise AI can analyze your banking and mobile-money transaction messages to automatically record your income, expenses, and transfers. Your financial SMS data is processed and stored locally on your device. It is not uploaded to a server for SMS processing.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                FilledButton.tonal(
+                  onPressed: () async {
+                    if (permanentlyDenied) {
+                      await SmsNativeService.instance.openAppSettings();
+                      return;
+                    }
+                    final rec =
+                        await SmsNativeService.instance.requestPermission();
+                    final read = await SmsNativeService.instance
+                        .requestReadInboxPermission();
+                    final recOk = rec['granted'] == true;
+                    final readOk =
+                        read['canReadInbox'] == true || read['granted'] == true;
+                    if (recOk || readOk) {
+                      await SmsNativeService.instance.setSmsEnabled(true);
+                      await ref
+                          .read(smsIntegrationServiceProvider)
+                          .runStartupSyncIfPermitted();
+                    }
+                    await ref
+                        .read(smsIntegrationNotifierProvider.notifier)
+                        .refreshStatus();
+                  },
+                  child: Text(
+                    permanentlyDenied ? 'Open Android Settings' : 'Enable SMS Sync',
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => context.push(AppRoute.smsManualImport),
+                  child: const Text('Manual paste'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Active/configured SMS status summary.
+    return FinanceCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                smsState.readSmsGranted || smsState.smsPermissionGranted
+                    ? Icons.sync_rounded
+                    : Icons.sms_failed_outlined,
+                size: 18,
+                color: smsState.readSmsGranted || smsState.smsPermissionGranted
+                    ? AppColors.lightSuccess
+                    : AppColors.lightWarning,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  smsState.readSmsGranted
+                      ? 'SMS Sync Active'
+                      : 'SMS Permission Limited',
+                  style: theme.textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (smsState.readSmsGranted)
+                TextButton(
+                  onPressed: () =>
+                      ref.read(smsIntegrationServiceProvider).syncInbox(),
+                  child: const Text('Sync now'),
+                )
+              else
+                TextButton(
+                  onPressed: () => context.push(AppRoute.smsIntegration),
+                  child: const Text('Manage'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            smsState.lastSyncAt != null
+                ? 'Last sync: ${Formatters.shortDate(smsState.lastSyncAt!)} • Imported ${smsState.lastImportedCount}, skipped ${smsState.lastSkippedCount}, review ${smsState.pendingCount}'
+                : 'Pending review: ${smsState.pendingCount} • Needs attention: ${smsState.deadLetterCount}',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          if (smsState.pendingCount > 0 || smsState.deadLetterCount > 0) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.tonalIcon(
+                onPressed: () => context.push(AppRoute.smsReview),
+                icon: const Icon(Icons.rate_review_outlined, size: 16),
+                label: Text(
+                  'Review ${smsState.pendingCount} pending SMS transaction${smsState.pendingCount == 1 ? '' : 's'}',
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SavingRecommendationsSection extends ConsumerWidget {
+  const _SavingRecommendationsSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final recommendations = ref.watch(savingsRecommendationsProvider);
+    if (recommendations.isEmpty) return const SizedBox.shrink();
+
+    final top = recommendations.take(3).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeader(
+          title: 'Saving recommendations',
+          trailing: TextButton(
+            onPressed: () => context.push(AppRoute.recommendations),
+            child: const Text('View all'),
+          ),
+        ),
+        for (final rec in top)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: FinanceCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.lightbulb_outline_rounded,
+                          size: 18, color: AppColors.stitchBlue),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          rec.title,
+                          style: theme.textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColors.stitchBlue.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          rec.confidenceLevel,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.stitchBlue,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    rec.explanation,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      height: 1.4,
+                    ),
+                  ),
+                  if (rec.evidence.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Evidence: ${rec.evidence} (${rec.analysisPeriod})',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      if (rec.amount.minorUnits > 0)
+                        Expanded(
+                          child: Text(
+                            'Est. ${rec.amount.toDisplayString()} ${rec.periodLabel}',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: AppColors.lightSuccess,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        )
+                      else
+                        const Spacer(),
+                      if (rec.dismissible)
+                        TextButton(
+                          onPressed: () {
+                            final current =
+                                ref.read(dismissedRecommendationIdsProvider);
+                            ref
+                                .read(dismissedRecommendationIdsProvider.notifier)
+                                .state = {...current, rec.id};
+                          },
+                          child: const Text('Dismiss'),
+                        ),
+                      const SizedBox(width: 4),
+                      FilledButton.tonal(
+                        onPressed: () => _handleAction(context, rec),
+                        child: Text(rec.actionLabel),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        const SizedBox(height: 4),
+      ],
+    );
+  }
+
+  void _handleAction(BuildContext context, SavingsRecommendation rec) {
+    switch (rec.strategy) {
+      case 'food_increase':
+      case 'near_budget':
+        context.push(AppRoute.budgets);
+        break;
+      case 'recurring_review':
+      case 'high_transport':
+      case 'high_fees':
+        context.go(AppRoute.transactions);
+        break;
+      default:
+        context.go(AppRoute.savings);
+    }
   }
 }

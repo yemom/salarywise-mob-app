@@ -34,6 +34,8 @@ class SmsPendingTransactions extends Table {
   TextColumn get reviewReason => text().nullable()();
   BoolColumn get needsManualReview =>
       boolean().withDefault(const Constant(false))();
+  BoolColumn get autoConfirmed =>
+      boolean().withDefault(const Constant(false))();
   IntColumn get linkedTransactionId => integer().nullable()();
 
   // ------------------------------------------------------------------

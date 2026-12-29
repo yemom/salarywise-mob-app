@@ -51,7 +51,7 @@ class SalaryWiseDatabase extends _$SalaryWiseDatabase {
   SalaryWiseDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -144,6 +144,77 @@ class SalaryWiseDatabase extends _$SalaryWiseDatabase {
             await customStatement(
               'CREATE UNIQUE INDEX IF NOT EXISTS idx_expenses_dedup_key ON expenses(dedup_key) WHERE dedup_key IS NOT NULL',
             );
+          }
+          if (from < 5) {
+            final settingsCols = await _tableColumnNames('settings');
+            final analysisCols = await _tableColumnNames('financial_analysis');
+
+            if (!settingsCols.contains('sms_sync_checkpoint_ms')) {
+              await m.addColumn(settings, settings.smsSyncCheckpointMs);
+            }
+            if (!settingsCols.contains('last_sms_sync_at')) {
+              await m.addColumn(settings, settings.lastSmsSyncAt);
+            }
+            if (!settingsCols.contains('last_sms_imported_count')) {
+              await m.addColumn(settings, settings.lastSmsImportedCount);
+            }
+            if (!settingsCols.contains('last_sms_skipped_count')) {
+              await m.addColumn(settings, settings.lastSmsSkippedCount);
+            }
+            if (!settingsCols.contains('last_sms_review_count')) {
+              await m.addColumn(settings, settings.lastSmsReviewCount);
+            }
+            if (!settingsCols.contains('show_amounts_in_notifications')) {
+              await m.addColumn(settings, settings.showAmountsInNotifications);
+            }
+            if (!settingsCols.contains('sms_lookback_days')) {
+              await m.addColumn(settings, settings.smsLookbackDays);
+            }
+            if (!settingsCols.contains('sms_permission_prompt_dismissed')) {
+              await m.addColumn(settings, settings.smsPermissionPromptDismissed);
+            }
+            if (!analysisCols.contains('last_analyzed_transaction_at')) {
+              await m.addColumn(
+                  financialAnalysis, financialAnalysis.lastAnalyzedTransactionAt);
+            }
+            if (!analysisCols.contains('analysis_version')) {
+              await m.addColumn(
+                  financialAnalysis, financialAnalysis.analysisVersion);
+            }
+            if (!analysisCols.contains('next_scheduled_analysis_at')) {
+              await m.addColumn(
+                  financialAnalysis, financialAnalysis.nextScheduledAnalysisAt);
+            }
+          }
+          if (from < 6) {
+            final settingsCols = await _tableColumnNames('settings');
+            final pendingCols =
+                await _tableColumnNames('sms_pending_transactions');
+
+            if (!settingsCols.contains('auto_confirm_outgoing_expenses')) {
+              await m.addColumn(settings, settings.autoConfirmOutgoingExpenses);
+            }
+            if (!settingsCols.contains('auto_confirm_incoming_transactions')) {
+              await m.addColumn(
+                  settings, settings.autoConfirmIncomingTransactions);
+            }
+            if (!settingsCols.contains('auto_classify_internal_transfers')) {
+              await m.addColumn(
+                  settings, settings.autoClassifyInternalTransfers);
+            }
+            if (!settingsCols.contains('send_uncertain_to_attention')) {
+              await m.addColumn(settings, settings.sendUncertainToAttention);
+            }
+            if (!settingsCols.contains('notify_on_auto_confirm')) {
+              await m.addColumn(settings, settings.notifyOnAutoConfirm);
+            }
+            if (!settingsCols.contains('notify_on_attention')) {
+              await m.addColumn(settings, settings.notifyOnAttention);
+            }
+            if (!pendingCols.contains('auto_confirmed')) {
+              await m.addColumn(
+                  smsPendingTransactions, smsPendingTransactions.autoConfirmed);
+            }
           }
         },
       );
@@ -940,6 +1011,75 @@ class SalaryWiseDatabase extends _$SalaryWiseDatabase {
 
       return SmsConfirmDbResult.confirmed(adjustmentType, adjId);
     });
+  }
+
+  /// Ensures a single Settings row exists and returns it.
+  Future<Setting> ensureSettings() async {
+    final rows = await select(settings).get();
+    if (rows.isNotEmpty) return rows.first;
+    final id = await into(settings).insert(SettingsCompanion.insert());
+    return (select(settings)..where((t) => t.id.equals(id))).getSingle();
+  }
+
+  /// Persists the incremental SMS inbox synchronization checkpoint.
+  Future<void> updateSmsSyncCheckpoint({
+    required int checkpointMs,
+    required DateTime syncTime,
+    required int importedCount,
+    required int skippedCount,
+    required int reviewCount,
+  }) async {
+    final row = await ensureSettings();
+    await (update(settings)..where((t) => t.id.equals(row.id))).write(
+      SettingsCompanion(
+        smsSyncCheckpointMs: Value(checkpointMs),
+        lastSmsSyncAt: Value(syncTime),
+        lastSmsImportedCount: Value(importedCount),
+        lastSmsSkippedCount: Value(skippedCount),
+        lastSmsReviewCount: Value(reviewCount),
+      ),
+    );
+  }
+
+  /// Returns the latest timestamp across confirmed income, expense, and saving records.
+  Future<DateTime?> getLatestTransactionTimestamp() async {
+    final latestIncome = await (select(income)
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
+          ..limit(1))
+        .getSingleOrNull();
+    final latestExpense = await (select(expenses)
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
+          ..limit(1))
+        .getSingleOrNull();
+    final latestSaving = await (select(savings)
+          ..orderBy([(t) => OrderingTerm.desc(t.date)])
+          ..limit(1))
+        .getSingleOrNull();
+    final candidates = <DateTime>[
+      if (latestIncome != null) latestIncome.createdAt,
+      if (latestExpense != null) latestExpense.createdAt,
+      if (latestSaving != null) latestSaving.date,
+    ];
+    if (candidates.isEmpty) return null;
+    candidates.sort((a, b) => b.compareTo(a));
+    return candidates.first;
+  }
+
+  /// Checks whether a confirmed SMS transaction already exists with the same
+  /// transaction reference, amount, and direction.
+  Future<SmsPendingTransaction?> findConfirmedByReferenceAndAmount({
+    required String reference,
+    required int amountMinor,
+    required String direction,
+  }) {
+    return (select(smsPendingTransactions)
+          ..where((t) =>
+              t.status.equals('confirmed') &
+              t.transactionReference.equals(reference) &
+              t.amountMinor.equals(amountMinor) &
+              t.direction.equals(direction))
+          ..limit(1))
+        .getSingleOrNull();
   }
 }
 

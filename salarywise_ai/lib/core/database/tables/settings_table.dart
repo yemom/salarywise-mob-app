@@ -28,6 +28,32 @@ class Settings extends Table {
   TextColumn get disabledNotificationCategories =>
       text().withDefault(const Constant('[]'))();
 
+  /// Epoch ms of the latest SMS message successfully processed during inbox sync.
+  IntColumn get smsSyncCheckpointMs => integer().withDefault(const Constant(0))();
+
+  DateTimeColumn get lastSmsSyncAt => dateTime().nullable()();
+
+  IntColumn get lastSmsImportedCount => integer().withDefault(const Constant(0))();
+
+  IntColumn get lastSmsSkippedCount => integer().withDefault(const Constant(0))();
+
+  IntColumn get lastSmsReviewCount => integer().withDefault(const Constant(0))();
+
+  /// Whether local notifications may include exact monetary amounts (off by default for lock-screen privacy).
+  BoolColumn get showAmountsInNotifications => boolean().withDefault(const Constant(false))();
+
+  IntColumn get smsLookbackDays => integer().withDefault(const Constant(90))();
+
+  BoolColumn get smsPermissionPromptDismissed => boolean().withDefault(const Constant(false))();
+
+  // SMS automation settings (v6)
+  BoolColumn get autoConfirmOutgoingExpenses => boolean().withDefault(const Constant(true))();
+  BoolColumn get autoConfirmIncomingTransactions => boolean().withDefault(const Constant(true))();
+  BoolColumn get autoClassifyInternalTransfers => boolean().withDefault(const Constant(true))();
+  BoolColumn get sendUncertainToAttention => boolean().withDefault(const Constant(true))();
+  BoolColumn get notifyOnAutoConfirm => boolean().withDefault(const Constant(false))();
+  BoolColumn get notifyOnAttention => boolean().withDefault(const Constant(true))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

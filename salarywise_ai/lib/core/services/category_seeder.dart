@@ -23,6 +23,8 @@ class CategorySeeder {
     (name: 'Shopping', color: '#EAB308', icon: 'shopping_bag'),
     (name: 'Emergency expenses', color: '#B91C1C', icon: 'emergency'),
     (name: 'Personal expenses', color: '#64748B', icon: 'person'),
+    (name: 'Transfers', color: '#0EA5E9', icon: 'swap_horiz'),
+    (name: 'Banking fees', color: '#64748B', icon: 'account_balance'),
     (name: 'Other', color: '#94A3B8', icon: 'receipt'),
   ];
 

@@ -13,6 +13,8 @@ import 'package:salarywise_ai/features/forecasting/screens/forecast_screen.dart'
 import 'package:salarywise_ai/features/health/screens/financial_health_screen.dart';
 import 'package:salarywise_ai/features/income/providers/income_providers.dart';
 import 'package:salarywise_ai/features/onboarding/screens/onboarding_screen.dart';
+import 'package:salarywise_ai/features/savings/providers/savings_providers.dart';
+import 'package:salarywise_ai/features/sms_integration/sms_integration_service.dart';
 import 'package:salarywise_ai/features/transactions/providers/transaction_providers.dart';
 
 FinancialAnalysisResult _sampleAnalysis({bool critical = false}) {
@@ -108,6 +110,9 @@ void main() {
           ]),
           notificationsStreamProvider.overrideWith((ref) => Stream.value(const [])),
           pendingSyncCountProvider.overrideWith((ref) => Stream.value(0)),
+          savingsRecommendationsProvider.overrideWithValue(const []),
+          smsIntegrationNotifierProvider
+              .overrideWith((ref) => SmsIntegrationNotifier(ref)),
         ],
         child: MaterialApp(
           theme: lightTheme(),

@@ -46,8 +46,11 @@ class FakeNativeGateway implements SmsNativeGateway {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> readInbox(
-          {int limit = 300, DateTime? since}) async =>
+  Future<List<Map<String, dynamic>>> readInbox({
+    int limit = 300,
+    DateTime? since,
+    bool ascending = false,
+  }) async =>
       const [];
 
   @override
@@ -126,9 +129,11 @@ void main() {
 
     expect(gateway.ackedKeys, contains('AWASH|1000|1'));
     expect(gateway.queue, isEmpty);
-    final pending = await service.getPending();
-    expect(pending.length, 1);
-    expect(pending.first.amountMinor, 210000);
+    final rows = await db.select(db.smsPendingTransactions).get();
+    expect(rows.length, 1);
+    expect(rows.first.amountMinor, 210000);
+    final expenses = await db.getAllExpenses();
+    expect(expenses.any((e) => e.amount == 210000), isTrue);
   });
 
   test('duplicate live + queued + concurrent drain produces single record',
@@ -150,8 +155,11 @@ void main() {
       service.drainNow(),
     ]);
 
-    final pending = await service.getPending();
-    expect(pending.length, 1);
+    final rows = await db.select(db.smsPendingTransactions).get();
+    expect(rows.length, 1);
+    final principalExpenses =
+        (await db.getAllExpenses()).where((e) => e.amount == 210000).toList();
+    expect(principalExpenses.length, 1);
   });
 
   test('OTP and unsupported provider are acked without creating transactions',

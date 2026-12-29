@@ -34,6 +34,15 @@ class AnalysisRunnerCore {
         currentTime.difference(latest.analysisDate).inDays >= intervalDays;
     if (!force && !due) return null;
 
+    final latestTxAt = await db.getLatestTransactionTimestamp();
+    if (!force &&
+        latest != null &&
+        latestTxAt != null &&
+        latest.lastAnalyzedTransactionAt != null &&
+        !latestTxAt.isAfter(latest.lastAnalyzedTransactionAt!)) {
+      return null;
+    }
+
     final context = await FinancialContextAssembler.fromDatabase(
       db,
       now: currentTime,
@@ -54,6 +63,9 @@ class AnalysisRunnerCore {
       predictedDepletionDate: Value(analysis.forecast.predictedDepletionDate),
       financialRiskLevel: analysis.riskLevel.name,
       analysisSummary: Value(analysis.summary),
+      lastAnalyzedTransactionAt: Value(latestTxAt ?? currentTime),
+      analysisVersion: const Value(1),
+      nextScheduledAnalysisAt: Value(currentTime.add(Duration(days: intervalDays))),
     ));
 
     await notificationEngine.evaluate(

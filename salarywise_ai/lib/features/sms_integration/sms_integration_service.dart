@@ -1,13 +1,20 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:salarywise_ai/core/ai/local_financial_engine.dart';
+import 'package:salarywise_ai/core/analysis/analysis_runner_core.dart';
+import 'package:salarywise_ai/core/constants/app_constants.dart';
 import 'package:salarywise_ai/core/database/salarywise_database.dart';
+import 'package:salarywise_ai/core/notifications/local_notification_engine.dart';
 import 'package:salarywise_ai/core/providers/core_providers.dart';
+import 'package:salarywise_ai/core/services/notification_service.dart';
 import 'package:salarywise_ai/core/services/sms_native_service.dart';
 import 'package:salarywise_ai/features/sms_integration/parser_registry.dart';
 import 'package:salarywise_ai/features/sms_integration/sms_parser.dart';
 import 'package:salarywise_ai/features/sms_integration/sms_transaction.dart';
+import 'package:salarywise_ai/features/sms_integration/sms_transaction_processor.dart';
 import 'package:salarywise_ai/features/sms_integration/sms_transaction_store.dart';
 import 'package:uuid/uuid.dart';
 
@@ -49,7 +56,11 @@ abstract class SmsNativeGateway {
   Future<Map<String, dynamic>> getPermissionStatus();
   Future<List<Map<String, dynamic>>> drainPendingSms();
   Future<void> ackSms(String key);
-  Future<List<Map<String, dynamic>>> readInbox({int limit = 300, DateTime? since});
+  Future<List<Map<String, dynamic>>> readInbox({
+    int limit = 300,
+    DateTime? since,
+    bool ascending = false,
+  });
   Future<List<Map<String, dynamic>>> getSupportedProviders();
   Stream<Map<String, dynamic>?> get smsStream;
 }
@@ -72,9 +83,13 @@ class _DefaultSmsNativeGateway implements SmsNativeGateway {
   @override
   Future<void> ackSms(String key) => SmsNativeService.instance.ackSms(key);
   @override
-  Future<List<Map<String, dynamic>>> readInbox(
-          {int limit = 300, DateTime? since}) =>
-      SmsNativeService.instance.readInbox(limit: limit, since: since);
+  Future<List<Map<String, dynamic>>> readInbox({
+    int limit = 300,
+    DateTime? since,
+    bool ascending = false,
+  }) =>
+      SmsNativeService.instance
+          .readInbox(limit: limit, since: since, ascending: ascending);
   @override
   Future<List<Map<String, dynamic>>> getSupportedProviders() =>
       SmsNativeService.instance.getSupportedProviders();
@@ -122,12 +137,14 @@ class SmsIntegrationService {
   final Duration baseRetryDelay;
   final Uuid _uuid = const Uuid();
   final SmsTransactionStore _store = SmsTransactionStore.instance;
+  final SmsTransactionProcessor _processor = const SmsTransactionProcessor();
   SalaryWiseDatabase get _db => _ref.read(databaseProvider);
 
   StreamSubscription<Map<String, dynamic>?>? _smsSubscription;
   Future<void> _processingChain = Future.value();
   final Set<String> _inFlightKeys = <String>{};
   bool _draining = false;
+  bool _syncInProgress = false;
 
   /// Initialize the service: listen for incoming SMS from the native layer.
   Future<void> init() async {
@@ -500,7 +517,7 @@ class SmsIntegrationService {
       );
     }
 
-    // Validate the parsed transaction.
+    // Validate, classify, deduplicate, and atomically persist/auto-confirm via SmsTransactionProcessor.
     final valid = parser.validate(parsed);
     final pending = SmsTransaction.fromParsed(
       parsed,
@@ -511,42 +528,59 @@ class SmsIntegrationService {
       needsManualReview: !valid,
     );
 
-    // Deduplication and durable persistence in Drift.
-    try {
-      final added = await _store.addIfUnique(pending, db: _db);
-      if (!added) {
-        return const SmsImportResult(
+    final report = await _processor.process(
+      db: _db,
+      parsed: parsed,
+      parser: parser,
+      pending: pending,
+      rawBody: body,
+    );
+
+    switch (report.result) {
+      case SmsAutoProcessResult.duplicate:
+      case SmsAutoProcessResult.alreadyProcessed:
+        return SmsImportResult(
           status: SmsParseStatus.rejected,
           outcome: SmsProcessingOutcome.duplicate,
-          rejectionReason: 'Duplicate transaction already recorded',
+          rejectionReason:
+              report.attentionReason ?? 'Duplicate transaction already recorded',
           isDuplicate: true,
           shouldAck: true,
         );
-      }
-    } catch (_) {
-      return const SmsImportResult(
-        status: SmsParseStatus.rejected,
-        outcome: SmsProcessingOutcome.temporarilyFailed,
-        rejectionReason: 'Database persistence failed - will retry',
-        shouldAck: false,
-      );
+      case SmsAutoProcessResult.invalidTransaction:
+        return SmsImportResult(
+          status: SmsParseStatus.rejected,
+          outcome: SmsProcessingOutcome.invalidMessage,
+          rejectionReason: report.attentionReason ?? 'Invalid transaction',
+          shouldAck: true,
+        );
+      case SmsAutoProcessResult.persistenceFailed:
+        return const SmsImportResult(
+          status: SmsParseStatus.rejected,
+          outcome: SmsProcessingOutcome.temporarilyFailed,
+          rejectionReason: 'Database persistence failed - will retry',
+          shouldAck: false,
+        );
+      case SmsAutoProcessResult.autoConfirmedExpense:
+      case SmsAutoProcessResult.autoConfirmedIncome:
+      case SmsAutoProcessResult.autoConfirmedTransfer:
+        _ref.read(smsIntegrationNotifierProvider.notifier).markPendingChanged();
+        return SmsImportResult(
+          transaction: parsed,
+          status: SmsParseStatus.confirmed,
+          outcome: SmsProcessingOutcome.stored,
+          shouldAck: true,
+        );
+      case SmsAutoProcessResult.needsAttention:
+        _ref.read(smsIntegrationNotifierProvider.notifier).markPendingChanged();
+        return SmsImportResult(
+          transaction: parsed,
+          status: SmsParseStatus.pendingReview,
+          outcome: SmsProcessingOutcome.stored,
+          rejectionReason: report.attentionReason,
+          shouldAck: true,
+        );
     }
-
-    final status = (valid && parsed.confidence >= parser.minConfidence)
-        ? SmsParseStatus.confirmed
-        : SmsParseStatus.pendingReview;
-
-    // Notify Riverpod listeners that new data is available.
-    _ref.read(smsIntegrationNotifierProvider.notifier).markPendingChanged();
-
-    return SmsImportResult(
-      transaction: parsed,
-      status: status,
-      outcome: SmsProcessingOutcome.stored,
-      rejectionReason:
-          valid ? null : 'Parsed transaction failed validation - needs review',
-      shouldAck: true,
-    );
   }
 
   /// Check whether a message looks like an OTP or verification code.
@@ -619,42 +653,307 @@ class SmsIntegrationService {
   }
 
   /// Import existing inbox SMS messages (requires READ_SMS permission).
-  /// Returns summary counts. Only supported/parsable financial messages are queued for review.
+  /// Delegates to batched, checkpointed [syncInbox].
   Future<Map<String, int>> importExistingInbox({
     int limit = 300,
     DateTime? since,
+    bool forceFull = false,
   }) async {
-    final messages = await _native.readInbox(limit: limit, since: since);
-    var scanned = 0;
-    var detected = 0;
-    var parsed = 0;
-    var duplicates = 0;
-    var rejected = 0;
-    for (final raw in messages) {
-      scanned++;
-      final sender = raw['sender'] as String?;
-      final body = raw['body'] as String?;
-      final timestamp = (raw['timestamp'] as num?)?.toInt() ?? 0;
-      if (sender == null || body == null) continue;
-      final result = await _processIncomingSms(sender, body, timestamp);
-      if (result.isDuplicate) {
-        duplicates++;
-        continue;
-      }
-      if (result.outcome != SmsProcessingOutcome.stored) {
-        rejected++;
-        continue;
-      }
-      detected++;
-      if (result.transaction != null) parsed++;
+    return syncInbox(
+      maxMessages: limit,
+      explicitSince: since,
+      forceFull: forceFull || since != null,
+    );
+  }
+
+  /// Batched, checkpointed incremental SMS inbox synchronization.
+  ///
+  /// - Reads only messages newer than the saved checkpoint (with a small
+  ///   [overlap] window to catch delayed messages) or within [lookbackDays] on
+  ///   the initial sync.
+  /// - Sorts chronologically and processes in small batches without blocking UI.
+  /// - Persists the checkpoint after each batch for safe crash recovery.
+  Future<Map<String, int>> syncInbox({
+    int? lookbackDays,
+    int maxMessages = 500,
+    int batchSize = 25,
+    Duration overlap = const Duration(minutes: 10),
+    DateTime? explicitSince,
+    bool forceFull = false,
+    DateTime? now,
+    bool triggerAnalysis = true,
+  }) async {
+    if (_syncInProgress) {
+      return const {
+        'scanned': 0,
+        'detected': 0,
+        'imported': 0,
+        'parsed': 0,
+        'skipped': 0,
+        'review': 0,
+        'duplicates': 0,
+      };
     }
-    return {
-      'scanned': scanned,
-      'detected': detected,
-      'parsed': parsed,
-      'duplicates': duplicates,
-      'rejected': rejected,
-    };
+    _syncInProgress = true;
+    final currentTime = now ?? DateTime.now();
+    final notifier = _ref.read(smsIntegrationNotifierProvider.notifier);
+
+    try {
+      notifier.setSyncProgress(const SmsSyncProgress(
+        phase: SmsSyncPhase.checkingPermission,
+        message: 'Checking SMS permission...',
+      ));
+
+      final perm = await _native.getPermissionStatus();
+      final canRead = perm['readGranted'] == true || perm['canReadInbox'] == true;
+      if (!canRead) {
+        notifier.setSyncProgress(const SmsSyncProgress(
+          phase: SmsSyncPhase.error,
+          message: 'READ_SMS permission not granted',
+        ));
+        return const {
+          'scanned': 0,
+          'detected': 0,
+          'imported': 0,
+          'parsed': 0,
+          'skipped': 0,
+          'review': 0,
+          'duplicates': 0,
+        };
+      }
+
+      final settings = await _db.ensureSettings();
+      final DateTime since;
+      if (explicitSince != null) {
+        since = explicitSince;
+      } else if (!forceFull && settings.smsSyncCheckpointMs > 0) {
+        since = DateTime.fromMillisecondsSinceEpoch(settings.smsSyncCheckpointMs)
+            .subtract(overlap);
+      } else {
+        final days = lookbackDays ?? settings.smsLookbackDays;
+        since = currentTime.subtract(Duration(days: days));
+      }
+
+      notifier.setSyncProgress(const SmsSyncProgress(
+        phase: SmsSyncPhase.readingMessages,
+        message: 'Reading transaction messages...',
+      ));
+
+      final rawMessages = await _native.readInbox(
+        limit: maxMessages,
+        since: since,
+        ascending: true,
+      );
+
+      final messages = List<Map<String, dynamic>>.from(rawMessages)
+        ..sort((a, b) {
+          final tsA = (a['timestamp'] as num?)?.toInt() ?? 0;
+          final tsB = (b['timestamp'] as num?)?.toInt() ?? 0;
+          return tsA.compareTo(tsB);
+        });
+
+      final total = messages.length;
+      var scanned = 0;
+      var imported = 0;
+      var parsed = 0;
+      var duplicates = 0;
+      var skipped = 0;
+      var review = 0;
+      var checkpointMs = settings.smsSyncCheckpointMs;
+
+      for (var i = 0; i < total; i += batchSize) {
+        final end = math.min(i + batchSize, total);
+        final batch = messages.sublist(i, end);
+
+        notifier.setSyncProgress(SmsSyncProgress(
+          phase: SmsSyncPhase.identifyingTransactions,
+          totalMessages: total,
+          processedMessages: scanned,
+          importedCount: imported,
+          skippedCount: skipped,
+          reviewCount: review,
+          duplicateCount: duplicates,
+          message: 'Identifying financial transactions ($scanned/$total)...',
+        ));
+
+        var batchMaxTs = checkpointMs;
+        for (final raw in batch) {
+          scanned++;
+          final sender = raw['sender'] as String?;
+          final body = raw['body'] as String?;
+          final timestamp = (raw['timestamp'] as num?)?.toInt() ?? 0;
+          if (timestamp > batchMaxTs) batchMaxTs = timestamp;
+          if (sender == null || body == null) {
+            skipped++;
+            continue;
+          }
+
+          final result = await _processIncomingSms(sender, body, timestamp);
+          if (result.isDuplicate) {
+            duplicates++;
+            skipped++;
+            continue;
+          }
+          if (result.outcome != SmsProcessingOutcome.stored) {
+            skipped++;
+            continue;
+          }
+          imported++;
+          if (result.transaction != null) parsed++;
+          if (result.status == SmsParseStatus.pendingReview) {
+            review++;
+          }
+        }
+
+        // Persist checkpoint only after the entire batch succeeds.
+        checkpointMs = math.max(checkpointMs, batchMaxTs);
+        await _db.updateSmsSyncCheckpoint(
+          checkpointMs: checkpointMs,
+          syncTime: currentTime,
+          importedCount: imported,
+          skippedCount: skipped,
+          reviewCount: review,
+        );
+
+        notifier.setSyncProgress(SmsSyncProgress(
+          phase: SmsSyncPhase.savingTransactions,
+          totalMessages: total,
+          processedMessages: scanned,
+          importedCount: imported,
+          skippedCount: skipped,
+          reviewCount: review,
+          duplicateCount: duplicates,
+          message: 'Saving transactions ($scanned/$total)...',
+        ));
+
+        // Yield to keep the Flutter UI responsive.
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      if (total == 0) {
+        await _db.updateSmsSyncCheckpoint(
+          checkpointMs: checkpointMs > 0
+              ? checkpointMs
+              : currentTime.millisecondsSinceEpoch,
+          syncTime: currentTime,
+          importedCount: 0,
+          skippedCount: 0,
+          reviewCount: 0,
+        );
+      }
+
+      if (triggerAnalysis && imported > 0) {
+        notifier.setSyncProgress(SmsSyncProgress(
+          phase: SmsSyncPhase.updatingAnalysis,
+          totalMessages: total,
+          processedMessages: scanned,
+          importedCount: imported,
+          skippedCount: skipped,
+          reviewCount: review,
+          duplicateCount: duplicates,
+          message: 'Updating financial analysis...',
+        ));
+
+        try {
+          await AnalysisRunnerCore.runIfDue(
+            db: _db,
+            engine: const LocalFinancialEngine(),
+            notificationEngine:
+                LocalNotificationEngine(_db, NotificationService()),
+            force: true,
+            warningThreshold: settings.warningThreshold,
+            criticalThreshold: settings.criticalThreshold,
+            notificationsEnabled: settings.notificationEnabled,
+            now: currentTime,
+          );
+        } catch (_) {}
+
+        if (settings.notificationEnabled) {
+          try {
+            final notifBody = imported == 1
+                ? 'Your latest transaction has been imported for review.'
+                : '$imported new transactions have been imported for review.';
+            final rowId = await _db.insertAppNotification(
+              AppNotificationsCompanion.insert(
+                title: 'SMS transactions imported',
+                message: notifBody,
+                notificationType: 'SMS_IMPORT_${currentTime.millisecondsSinceEpoch}',
+              ),
+            );
+            await NotificationService().show(
+              id: rowId,
+              title: 'SMS transactions imported',
+              body: notifBody,
+              channelId: AppConstants.channelGeneral,
+            );
+          } catch (_) {}
+        }
+      }
+
+      notifier.setSyncProgress(SmsSyncProgress(
+        phase: SmsSyncPhase.completed,
+        totalMessages: total,
+        processedMessages: scanned,
+        importedCount: imported,
+        skippedCount: skipped,
+        reviewCount: review,
+        duplicateCount: duplicates,
+        lastSyncAt: currentTime,
+        message: total == 0
+            ? 'Inbox up to date'
+            : 'Imported $imported, skipped $skipped, review $review',
+      ));
+      await notifier.refreshStatus();
+
+      return {
+        'scanned': scanned,
+        'detected': imported,
+        'imported': imported,
+        'parsed': parsed,
+        'skipped': skipped,
+        'review': review,
+        'duplicates': duplicates,
+      };
+    } catch (e) {
+      notifier.setSyncProgress(SmsSyncProgress(
+        phase: SmsSyncPhase.error,
+        message: 'Sync failed: $e',
+      ));
+      return const {
+        'scanned': 0,
+        'detected': 0,
+        'imported': 0,
+        'parsed': 0,
+        'skipped': 0,
+        'review': 0,
+        'duplicates': 0,
+      };
+    } finally {
+      _syncInProgress = false;
+    }
+  }
+
+  /// Called on app startup and resume: checks permission state, drains any
+  /// natively queued SMS, and runs incremental inbox sync when READ_SMS is granted.
+  Future<void> runStartupSyncIfPermitted({DateTime? now}) async {
+    final notifier = _ref.read(smsIntegrationNotifierProvider.notifier);
+    await notifier.refreshStatus();
+    final state = _ref.read(smsIntegrationNotifierProvider);
+
+    if (state.smsPermissionGranted && state.smsEnabled) {
+      await _startListening();
+      await drainNow();
+    }
+
+    if (state.readSmsGranted && state.smsEnabled) {
+      final currentTime = now ?? DateTime.now();
+      final lastSync = state.lastSyncAt;
+      final recentlySynced = lastSync != null &&
+          currentTime.difference(lastSync) < const Duration(minutes: 2);
+      if (!recentlySynced && !_syncInProgress) {
+        await syncInbox(now: currentTime);
+      }
+    }
   }
 
   // ------------------------------------------------------------------
@@ -934,15 +1233,63 @@ class SmsIntegrationService {
   }
 }
 
+enum SmsSyncPhase {
+  idle,
+  checkingPermission,
+  readingMessages,
+  identifyingTransactions,
+  checkingDuplicates,
+  savingTransactions,
+  updatingAnalysis,
+  completed,
+  error,
+}
+
+class SmsSyncProgress {
+  final SmsSyncPhase phase;
+  final int totalMessages;
+  final int processedMessages;
+  final int importedCount;
+  final int skippedCount;
+  final int reviewCount;
+  final int duplicateCount;
+  final String? message;
+  final DateTime? lastSyncAt;
+
+  const SmsSyncProgress({
+    this.phase = SmsSyncPhase.idle,
+    this.totalMessages = 0,
+    this.processedMessages = 0,
+    this.importedCount = 0,
+    this.skippedCount = 0,
+    this.reviewCount = 0,
+    this.duplicateCount = 0,
+    this.message,
+    this.lastSyncAt,
+  });
+
+  bool get isRunning =>
+      phase != SmsSyncPhase.idle &&
+      phase != SmsSyncPhase.completed &&
+      phase != SmsSyncPhase.error;
+
+  double? get fraction =>
+      totalMessages > 0 ? (processedMessages / totalMessages).clamp(0.0, 1.0) : null;
+}
+
 /// Notifier for SMS integration state (permissions, pending count, status).
 class SmsIntegrationNotifier extends StateNotifier<SmsIntegrationState> {
-  SmsIntegrationNotifier(this._ref) : super(const SmsIntegrationState());
+  SmsIntegrationNotifier(this._ref, {SmsNativeGateway? nativeGateway})
+      : _native = nativeGateway ?? const _DefaultSmsNativeGateway(),
+        super(const SmsIntegrationState());
+
   final Ref _ref;
+  final SmsNativeGateway _native;
 
   Future<void> refreshStatus() async {
     if (!mounted) return;
-    final enabled = await SmsNativeService.instance.isSmsEnabled();
-    final perm = await SmsNativeService.instance.getPermissionStatus();
+    final enabled = await _native.isSmsEnabled();
+    final perm = await _native.getPermissionStatus();
     if (!mounted) return;
     final receiveGranted =
         perm['receiveGranted'] == true || perm['granted'] == true;
@@ -958,6 +1305,7 @@ class SmsIntegrationNotifier extends StateNotifier<SmsIntegrationState> {
     final db = _ref.read(databaseProvider);
     final pending = await SmsTransactionStore.instance.count(db: db);
     final deadLetters = await db.getManualReviewDeadLetters();
+    final settings = await db.ensureSettings();
     if (!mounted) return;
 
     state = state.copyWith(
@@ -970,7 +1318,28 @@ class SmsIntegrationNotifier extends StateNotifier<SmsIntegrationState> {
       pendingCount: pending,
       deadLetterCount: deadLetters.length,
       status: _computeStatus(enabled, receiveGranted),
+      lastSyncAt: settings.lastSmsSyncAt,
+      lastImportedCount: settings.lastSmsImportedCount,
+      lastSkippedCount: settings.lastSmsSkippedCount,
+      lastReviewCount: settings.lastSmsReviewCount,
+      permissionPromptDismissed: settings.smsPermissionPromptDismissed,
     );
+  }
+
+  void setSyncProgress(SmsSyncProgress progress) {
+    if (!mounted) return;
+    state = state.copyWith(syncProgress: progress);
+  }
+
+  Future<void> dismissPermissionPrompt() async {
+    if (!mounted) return;
+    final db = _ref.read(databaseProvider);
+    final row = await db.ensureSettings();
+    await (db.update(db.settings)..where((t) => t.id.equals(row.id))).write(
+      const SettingsCompanion(smsPermissionPromptDismissed: Value(true)),
+    );
+    if (!mounted) return;
+    state = state.copyWith(permissionPromptDismissed: true);
   }
 
   void markPendingChanged() {
@@ -995,6 +1364,12 @@ class SmsIntegrationState {
   final int pendingCount;
   final int deadLetterCount;
   final SmsIntegrationStatus status;
+  final SmsSyncProgress syncProgress;
+  final DateTime? lastSyncAt;
+  final int lastImportedCount;
+  final int lastSkippedCount;
+  final int lastReviewCount;
+  final bool permissionPromptDismissed;
 
   const SmsIntegrationState({
     this.smsEnabled = false,
@@ -1006,6 +1381,12 @@ class SmsIntegrationState {
     this.pendingCount = 0,
     this.deadLetterCount = 0,
     this.status = SmsIntegrationStatus.disabled,
+    this.syncProgress = const SmsSyncProgress(),
+    this.lastSyncAt,
+    this.lastImportedCount = 0,
+    this.lastSkippedCount = 0,
+    this.lastReviewCount = 0,
+    this.permissionPromptDismissed = false,
   });
 
   SmsIntegrationState copyWith({
@@ -1018,6 +1399,12 @@ class SmsIntegrationState {
     int? pendingCount,
     int? deadLetterCount,
     SmsIntegrationStatus? status,
+    SmsSyncProgress? syncProgress,
+    DateTime? lastSyncAt,
+    int? lastImportedCount,
+    int? lastSkippedCount,
+    int? lastReviewCount,
+    bool? permissionPromptDismissed,
   }) {
     return SmsIntegrationState(
       smsEnabled: smsEnabled ?? this.smsEnabled,
@@ -1030,6 +1417,13 @@ class SmsIntegrationState {
       pendingCount: pendingCount ?? this.pendingCount,
       deadLetterCount: deadLetterCount ?? this.deadLetterCount,
       status: status ?? this.status,
+      syncProgress: syncProgress ?? this.syncProgress,
+      lastSyncAt: lastSyncAt ?? this.lastSyncAt,
+      lastImportedCount: lastImportedCount ?? this.lastImportedCount,
+      lastSkippedCount: lastSkippedCount ?? this.lastSkippedCount,
+      lastReviewCount: lastReviewCount ?? this.lastReviewCount,
+      permissionPromptDismissed:
+          permissionPromptDismissed ?? this.permissionPromptDismissed,
     );
   }
 }

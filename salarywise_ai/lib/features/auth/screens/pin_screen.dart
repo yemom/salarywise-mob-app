@@ -36,9 +36,12 @@ class _PinScreenState extends ConsumerState<PinScreen> {
   }
 
   Future<void> _tryBiometrics() async {
-    final ok = await ref.read(appLockProvider.notifier).unlockWithBiometrics();
-    if (ok && mounted) {
+    final res = await ref.read(appLockProvider.notifier).unlockWithBiometrics();
+    if (!mounted) return;
+    if (res.success) {
       ref.read(sessionProvider.notifier).unlock();
+    } else if (res.message != null && res.errorCode != 'InProgress') {
+      setState(() => _error = res.message);
     }
   }
 

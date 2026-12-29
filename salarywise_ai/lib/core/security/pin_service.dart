@@ -8,13 +8,17 @@ import 'package:salarywise_ai/core/services/secure_storage_service.dart';
 /// The PIN is salted and SHA-256 hashed before storage using the pure-Dart
 /// `crypto` package (dart:crypto is unavailable on some Flutter platforms).
 class PinService {
-  PinService._internal();
+  PinService._internal({SecureStorageService? storage})
+      : _storage = storage ?? SecureStorageService();
 
   static final PinService _instance = PinService._internal();
 
-  factory PinService() => _instance;
+  factory PinService({SecureStorageService? storage}) {
+    if (storage != null) return PinService._internal(storage: storage);
+    return _instance;
+  }
 
-  final SecureStorageService _storage = SecureStorageService();
+  final SecureStorageService _storage;
 
   /// Whether a PIN has been set up.
   Future<bool> hasPin() async => (await _storage.getPinHash()) != null;

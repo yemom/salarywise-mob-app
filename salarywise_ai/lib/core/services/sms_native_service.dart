@@ -137,11 +137,16 @@ class SmsNativeService {
   }
 
   /// Read existing inbox SMS messages (requires READ_SMS permission).
-  Future<List<Map<String, dynamic>>> readInbox({int limit = 300, DateTime? since}) async {
+  Future<List<Map<String, dynamic>>> readInbox({
+    int limit = 300,
+    DateTime? since,
+    bool ascending = false,
+  }) async {
     try {
       final result = await _methodChannel.invokeMethod('readInbox', {
         'limit': limit,
         'sinceMs': since?.millisecondsSinceEpoch ?? 0,
+        'ascending': ascending,
       });
       if (result is List) {
         return result.map((e) => Map<String, dynamic>.from(e as Map)).toList();

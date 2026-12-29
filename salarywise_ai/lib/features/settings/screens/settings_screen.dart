@@ -8,6 +8,7 @@ import '../../../core/database/salarywise_database.dart';
 import '../../../core/network/api_config.dart';
 import '../../../core/providers/analysis_providers.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/security/biometric_service.dart';
 import '../../../core/services/secure_storage_service.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/money.dart';
@@ -88,6 +89,18 @@ class SettingsScreen extends ConsumerWidget {
                               SettingsCompanion(notificationEnabled: Value(value)));
                         },
                       ),
+                      SwitchListTile(
+                        secondary: const Icon(Icons.visibility_off_outlined),
+                        title: const Text('Show amounts in notifications'),
+                        subtitle: const Text(
+                            'Off by default to protect lock-screen privacy'),
+                        value: settings?.showAmountsInNotifications ?? false,
+                        onChanged: (value) {
+                          ref.read(databaseProvider).upsertSettings(
+                              SettingsCompanion(
+                                  showAmountsInNotifications: Value(value)));
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -130,15 +143,81 @@ class SettingsScreen extends ConsumerWidget {
                   padding: EdgeInsets.zero,
                   child: Column(
                     children: [
-                      SwitchListTile(
-                        secondary: const Icon(Icons.fingerprint),
-                        title: const Text('Biometric unlock'),
-                        subtitle: const Text('Fingerprint or face'),
-                        value: lock.biometricEnabled,
-                        onChanged: (value) => ref
-                            .read(appLockProvider.notifier)
-                            .setBiometricEnabled(value),
+                      ListTile(
+                        leading: Icon(
+                          lock.biometricEnabled
+                              ? Icons.verified_user_outlined
+                              : Icons.fingerprint,
+                          color: lock.biometricEnabled
+                              ? Colors.green
+                              : theme.colorScheme.onSurfaceVariant,
+                        ),
+                        title: const Text('Biometric Authentication'),
+                        subtitle: Text(_biometricStatusText(lock)),
+                        trailing: Switch(
+                          value: lock.biometricEnabled,
+                          onChanged: (value) async {
+                            if (value) {
+                              await _enableBiometricsFlow(context, ref);
+                            } else {
+                              await ref
+                                  .read(appLockProvider.notifier)
+                                  .deactivateBiometrics();
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                        'Biometric authentication disabled. PIN lock remains active.'),
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                        ),
                       ),
+                      ListTile(
+                        leading: const Icon(Icons.timer_outlined),
+                        title: const Text('Auto-lock timeout'),
+                        subtitle: Text(
+                            _timeoutLabel(lock.autoLockTimeoutSeconds)),
+                        trailing: DropdownButton<int>(
+                          value: const [0, 30, 60, 300]
+                                  .contains(lock.autoLockTimeoutSeconds)
+                              ? lock.autoLockTimeoutSeconds
+                              : 60,
+                          underline: const SizedBox.shrink(),
+                          items: const [
+                            DropdownMenuItem(
+                                value: 0, child: Text('Immediately')),
+                            DropdownMenuItem(
+                                value: 30, child: Text('30 seconds')),
+                            DropdownMenuItem(
+                                value: 60, child: Text('1 minute')),
+                            DropdownMenuItem(
+                                value: 300, child: Text('5 minutes')),
+                          ],
+                          onChanged: (val) {
+                            if (val == null) return;
+                            ref
+                                .read(appLockProvider.notifier)
+                                .setAutoLockTimeoutSeconds(val);
+                          },
+                        ),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.pin_outlined),
+                        title: const Text('PIN fallback'),
+                        subtitle: Text(lock.hasPin
+                            ? 'Configured — available when biometrics fail or are cancelled'
+                            : 'Not configured yet'),
+                      ),
+                      if (lock.lastAuthenticatedAt != null)
+                        ListTile(
+                          leading: const Icon(Icons.history_outlined),
+                          title: const Text('Last authentication'),
+                          subtitle: Text(
+                              Formatters.shortDate(lock.lastAuthenticatedAt!)),
+                        ),
                     ],
                   ),
                 ),
@@ -334,6 +413,98 @@ class SettingsScreen extends ConsumerWidget {
     });
     await SecureStorageService().clearAll();
     ref.read(sessionProvider.notifier).reset();
+  }
+
+  static String _biometricStatusText(AppLockState lock) {
+    if (lock.biometricEnabled) {
+      final methods = <String>[
+        if (lock.hasFingerprint) 'Fingerprint',
+        if (lock.hasFace) 'Face',
+      ];
+      final suffix = methods.isEmpty ? 'Biometric' : methods.join(' / ');
+      return 'Enabled ($suffix) — OS-protected';
+    }
+    switch (lock.availability) {
+      case BiometricAvailability.available:
+        return 'Available — tap to verify and enable';
+      case BiometricAvailability.notEnrolled:
+        return 'No biometrics enrolled in device settings';
+      case BiometricAvailability.unavailable:
+        return 'Biometric hardware unavailable on this device';
+    }
+  }
+
+  static String _timeoutLabel(int seconds) {
+    switch (seconds) {
+      case 0:
+        return 'Lock immediately when backgrounded';
+      case 30:
+        return 'Lock after 30 seconds in background';
+      case 300:
+        return 'Lock after 5 minutes in background';
+      case 60:
+      default:
+        return 'Lock after 1 minute in background';
+    }
+  }
+
+  Future<void> _enableBiometricsFlow(BuildContext context, WidgetRef ref) async {
+    await ref.read(appLockProvider.notifier).load();
+    if (!context.mounted) return;
+    final lock = ref.read(appLockProvider);
+
+    if (lock.availability == BiometricAvailability.unavailable) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Biometric authentication is unavailable on this device.'),
+        ),
+      );
+      return;
+    }
+    if (lock.availability == BiometricAvailability.notEnrolled) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+              'No fingerprint or face is enrolled. Add one in Android Settings first.'),
+        ),
+      );
+      return;
+    }
+
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Enable Biometric Security'),
+        content: const Text(
+          'Protect your financial information with your device\'s biometric security.\n\n'
+          'Your fingerprint or facial biometric data remains securely managed by your device. '
+          'SalaryWise AI does not store biometric images or templates.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Verify & Enable'),
+          ),
+        ],
+      ),
+    );
+    if (proceed != true || !context.mounted) return;
+
+    final result = await ref.read(appLockProvider.notifier).activateBiometrics();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result.success
+              ? 'Biometric authentication enabled.'
+              : (result.message ?? 'Biometric verification did not succeed.'),
+        ),
+      ),
+    );
   }
 }
 
